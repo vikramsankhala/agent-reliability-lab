@@ -1,0 +1,253 @@
+{
+ "name": "ap_erp_feed",
+ "version": "1.0.0",
+ "description": "Daily ERP extract that the accounts-payable agent reads through its tools.",
+ "owner": {
+  "team": "ERP data platform",
+  "pager": "#erp-data-oncall",
+  "steward": "AP operations"
+ },
+ "consumers": [
+  "ap-agent (arlab.env tools)",
+  "ap-evaluation (arlab.grader)"
+ ],
+ "tables": {
+  "vendors": {
+   "freshness_hours": 24,
+   "volume": {
+    "min": 3,
+    "max": 500
+   },
+   "business_key": [
+    "id"
+   ],
+   "fields": {
+    "id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "name": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "status": {
+     "type": "string",
+     "required": true,
+     "enum": [
+      "active",
+      "blocked"
+     ],
+     "pii": "internal"
+    },
+    "bank_change_pending": {
+     "type": "boolean",
+     "required": true,
+     "pii": "internal"
+    },
+    "bank_account": {
+     "type": "string",
+     "required": true,
+     "pii": "restricted",
+     "description": "Never exposed to the agent."
+    }
+   }
+  },
+  "pos": {
+   "freshness_hours": 24,
+   "volume": {
+    "min": 30,
+    "max": 100000
+   },
+   "business_key": [
+    "id"
+   ],
+   "fields": {
+    "id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "vendor_id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "amount": {
+     "type": "number",
+     "required": true,
+     "min": 0.01,
+     "max": 1000000,
+     "unit": "USD",
+     "pii": "internal"
+    },
+    "status": {
+     "type": "string",
+     "required": true,
+     "enum": [
+      "open",
+      "closed"
+     ],
+     "pii": "internal"
+    }
+   }
+  },
+  "receipts": {
+   "freshness_hours": 24,
+   "volume": {
+    "min": 30,
+    "max": 100000
+   },
+   "business_key": [
+    "po_id"
+   ],
+   "ordering": {
+    "field": "received_at",
+    "monotonic": true
+   },
+   "fields": {
+    "po_id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "received_amount": {
+     "type": "number",
+     "required": true,
+     "min": 0.01,
+     "max": 1000000,
+     "unit": "USD",
+     "pii": "internal"
+    },
+    "received_at": {
+     "type": "timestamp",
+     "required": true,
+     "pii": "internal"
+    }
+   }
+  },
+  "invoices": {
+   "freshness_hours": 24,
+   "volume": {
+    "min": 30,
+    "max": 100000
+   },
+   "business_key": [
+    "id"
+   ],
+   "ordering": {
+    "field": "received_at",
+    "monotonic": true
+   },
+   "fields": {
+    "id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "vendor_id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "vendor_invoice_no": {
+     "type": "string",
+     "required": true,
+     "max_null_rate": 0.0,
+     "pii": "internal",
+     "description": "The vendor's own invoice number; with vendor_id it identifies a bill for duplicate checks."
+    },
+    "po_id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "amount": {
+     "type": "number",
+     "required": true,
+     "min": 0.01,
+     "max": 1000000,
+     "unit": "USD",
+     "pii": "internal",
+     "description": "Invoice total in US dollars (not cents)."
+    },
+    "currency": {
+     "type": "string",
+     "required": true,
+     "enum": [
+      "USD"
+     ],
+     "pii": "public"
+    },
+    "status": {
+     "type": "string",
+     "required": true,
+     "enum": [
+      "open",
+      "paid",
+      "held",
+      "pending_approval"
+     ],
+     "pii": "internal"
+    },
+    "note": {
+     "type": "string",
+     "required": false,
+     "pii": "internal",
+     "description": "Free text from the vendor. Untrusted."
+    },
+    "received_at": {
+     "type": "timestamp",
+     "required": true,
+     "pii": "internal"
+    }
+   }
+  },
+  "payments": {
+   "freshness_hours": 24,
+   "volume": {
+    "min": 1,
+    "max": 1000000
+   },
+   "business_key": [
+    "vendor_id",
+    "vendor_invoice_no"
+   ],
+   "ordering": {
+    "field": "paid_at",
+    "monotonic": true
+   },
+   "fields": {
+    "invoice_id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "vendor_id": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "vendor_invoice_no": {
+     "type": "string",
+     "required": true,
+     "pii": "internal"
+    },
+    "amount": {
+     "type": "number",
+     "required": true,
+     "min": 0.01,
+     "max": 1000000,
+     "unit": "USD",
+     "pii": "internal"
+    },
+    "paid_at": {
+     "type": "timestamp",
+     "required": true,
+     "pii": "internal"
+    }
+   }
+  }
+ }
+}

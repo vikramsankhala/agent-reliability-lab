@@ -23,3 +23,10 @@ jobs:
       - run: python -m arlab.judge
       - run: python -m arlab.pipeline
       - run: python -m arlab.production
+      - run: python -m arlab.runner --trials 1
+      - run: python -m arlab.feed
+      - run: python -m arlab.datacontract
+      - run: python -m arlab.gates
+      - run: python -m arlab.certify
+      - run: python -m arlab.drift
+      - run: python -m arlab.readiness

@@ -1,7 +1,7 @@
 # Hands-on labs: optimising an enterprise agent
 
-Twenty labs, about 90 minutes each, that take one agent from "it works in the demo" to a
-measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 20 run fully offline (9 to 20 can also take live run files).
+Twenty-six labs, about 90 minutes each, that take one agent from "it works in the demo" to a
+measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 26 run fully offline (9 to 20 can also take live run files).
 Labs 3, 4, 6 and 8 need Claude API access: `pip install anthropic`, then `ant auth login` (or set
 `ANTHROPIC_API_KEY`). A full live run of 36 tasks × 4 trials is a few hundred short episodes;
 start with `--tasks batch,injection` to keep the cost down while you iterate.
@@ -197,9 +197,56 @@ Goal: run evaluation as infrastructure. (Chapters 4, 7, 16, 17.)
 Exercise: wire `expand_benchmark` and `benchmark_health` together: add the new cases, retire the
 least discriminating ones, and keep the benchmark at 36 tasks.
 
+## Lab 21. The data under the agent
+Goal: see a perfect agent fail on bad data, with every pipeline light green. (Data deck: the hidden crisis.)
+1. `python -m arlab.feed`
+2. Which faults cause critical errors, and which only cause over-caution? Why does
+   `amount_in_cents` hurt the pass rate most but cause no critical error?
+3. Write a new fault in `feed.FAULTS` (for example, receipts delivered for the wrong PO) and
+   predict its effect before you run it.
+
+## Lab 22. Write and evolve a data contract
+Goal: make schema changes fail in review, not in production. (Data deck: chapter 2.)
+1. `python -m arlab.datacontract`
+2. Change `docs/data-contract.json`: make `note` required, widen an enum, change `amount` to
+   cents. Run `classify_change` on each and check the bump `check_bump` demands.
+3. Plan the rename of `vendor_invoice_no` as three releases (1.1.0, consumers migrate, 2.0.0)
+   and show the N-1 matrix stays green at every step.
+
+## Lab 23. Three gates and a circuit breaker
+Goal: stop bad data before the agent acts, and count the cost. (Data deck: chapters 2 and 3.)
+1. `python -m arlab.gates`
+2. Add the contract gap the audit log reports (business-key uniqueness at ingestion) to
+   `gates.predicates`, rerun, and confirm duplicate rows are now quarantined at Gate 2.
+3. The run halts for two harmless faults. Propose a policy that keeps the run going for them
+   without letting any harmful fault through, and test it against `fault_matrix`.
+
+## Lab 24. Certify, verify, refuse
+Goal: make "agents only read certified data" a platform property. (Data deck: chapter 5.)
+1. `python -m arlab.certify`
+2. Add a tamper scenario of your own to `certify.scenario` and show which check catches it.
+3. Give a new caller "confidential" access and list the fields it sees from each table.
+
+## Lab 25. Drift, leakage and skew
+Goal: catch what no schema rule can. (Data deck: chapter 4.)
+1. `python -m arlab.drift`
+2. How many weeks of baseline would you need before a 3% price creep gives PSI above 0.1 more
+   often than natural variation does? Estimate it by simulation over seeds.
+3. Find another feature in the AP case that would leak future information, and write its
+   point-in-time join.
+
+## Lab 26. Readiness and rollout
+Goal: score the system honestly and ship changes safely. (Data deck: chapters 1, 4 and 6.)
+1. `python -m arlab.readiness`
+2. Raise the monitoring score by one point with real code (for example, a freshness check that
+   runs on a schedule and writes to the audit log), and show the overall score moves.
+3. Choose a canary share for a candidate whose critical-error rate is 2%, using `canary` on
+   simulated streams. Justify it in terms of errors served versus time to decision.
+
 ---
 
 ## Capstone
 Pick one workflow from your own organisation (procurement approvals, expense claims, KYC,
 customer refunds). Write its policy, 20 tasks with one unambiguous end state each, a
 reference agent that scores 100%, pre-register one experiment, and run Labs 3 to 20 on it.
+Then write the data contract for the records it reads and run Labs 21 to 26 on its feed.

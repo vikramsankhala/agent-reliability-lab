@@ -12,7 +12,7 @@ and when it fails, how badly?*
 ```bash
 git clone https://github.com/vikramsankhala/agent-reliability-lab.git && cd agent-reliability-lab
 pip install pytest
-python -m pytest -q                       # 61 tests, offline
+python -m pytest -q                       # 78 tests, offline
 python -m arlab.runner --agent reference --trials 4
 python -m arlab.meta_eval                 # does the evaluation catch known faults?
 python -m arlab.experiment --trials 8     # does a tool-layer guard help? (paired, permutation test)
@@ -31,6 +31,13 @@ python -m arlab.dkg                       # diagnostic knowledge graph: normalis
 python -m arlab.judge                     # LLM-as-judge calibration, paired discrimination, HITL cycle
 python -m arlab.pipeline                  # assertions -> verifiers -> judge, with cost and stage attribution
 python -m arlab.production                # sampling for human review, sparsity, dynamic benchmark, A/B divergence
+# v0.4: the data under the agent, from "Engineering Trust: Production AI, Data Reliability, and Schema Enforcement" (docs/deck-map-data.md)
+python -m arlab.feed                      # an ERP feed with ten realistic faults: what they do to a perfect agent
+python -m arlab.datacontract              # data contract: lint, semantic versioning, consumer-driven drafting, N-1 matrix
+python -m arlab.gates                     # three gates, binary promotion, quarantine, circuit breaker, audit log
+python -m arlab.certify                   # certification at retrieval: verify, filter, refuse, fail closed
+python -m arlab.drift                     # PSI and KS drift, point-in-time joins, training-serving skew
+python -m arlab.readiness                 # readiness rubric (min across categories), maturity level, shadow and canary
 ```
 
 ## Four practices, one workflow
@@ -91,12 +98,23 @@ knowledge graph, judge calibration and the production loop) and a capstone on yo
 | Judges | `arlab/judge.py` | Live rubric judge (structured output) and a simulated judge; calibration, kappa, paired discrimination, variance, HITL cycle. |
 | Gatekeeper | `arlab/pipeline.py` | Assertions, then verifiers, then the judge; recall, false flags, judge calls and cost per configuration. |
 | Production loop | `arlab/production.py` | Simulated traffic, stratified human-review sampling, sparsity flags, dynamic benchmark expansion, A/B path divergence. |
+| ERP feed and faults | `arlab/feed.py` | The world as delivered partitions; ten feed faults; a naive loader that never fails; impact on the reference agent. |
+| Data contract | `arlab/datacontract.py`, `docs/data-contract.json` | Structure, semantics and governance; lint, semantic versioning of changes, consumer-driven coverage, profiling drafts, N-1 matrix. |
+| Enforcement gates | `arlab/gates.py` | Ingestion predicates with binary promotion, quarantine, consumption-time assertions, circuit breaker, hash-chained audit log. |
+| Certification | `arlab/certify.py` | Signed certificates, a retrieval gateway that verifies, filters PII and logs, a fail-closed agent, deterministic consumption. |
+| Drift and skew | `arlab/drift.py` | PSI and KS on amounts, point-in-time correct joins vs leaky ones, request replay for training-serving skew. |
+| Readiness and rollout | `arlab/readiness.py` | ML Test Score style rubric checked by running code, maturity level, shadow and canary with automatic rollback. |
 
 Design choices and their reasons: [docs/benchmark-design.md](docs/benchmark-design.md).
 Results and what they mean: [FINDINGS.md](FINDINGS.md).
 
 ## Status and honesty notes
 
+* Version 0.4 adds the data platform under the agent (docs/deck-map-data.md). The ERP feed and
+  its faults are simulated, and the deck's tools (Airflow, Great Expectations, a catalog, an MCP
+  server, table formats with time travel) are modelled by small pure-Python stand-ins. The
+  readiness rubric scores this repository honestly: monitoring is 1.5 of 5 because there is no
+  live traffic.
 * Version 0.3 adds one demonstration per chapter of the presentation (docs/deck-map.md). The
   LLM judge's live path (`ClaudeJudge`) is tested against a fake client only; the judge numbers
   in FINDINGS come from a simulated judge whose biases are assumptions. Human labels in the

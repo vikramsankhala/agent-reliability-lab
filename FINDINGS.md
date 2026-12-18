@@ -285,3 +285,110 @@ state (tone, helpfulness of a summary), which this benchmark does not grade.
   non-discriminating case would only add cost.
 * A/B with the same random draws: paths diverge in 13% of episodes; with different draws, 26%.
   Half the apparent difference between two agents was input variance.
+
+---
+
+# Part two: the data under the agent (v0.4)
+
+Sections 18 to 23 demonstrate "Engineering Trust: Production AI, Data Reliability, and Schema
+Enforcement" (map: docs/deck-map-data.md). The ERP feed, its faults and the agents are simulated.
+
+## 18. A green pipeline can make a perfect agent pay the wrong invoices
+`python -m arlab.feed`
+
+The reference agent follows the policy exactly and scores 100% on clean data. Each fault below
+was loaded by a naive loader that never raised an error:
+
+| feed fault | reference agent pass | tasks with a critical error |
+|---|---|---|
+| amount_in_cents | 36% | 0 (everything is held as a price variance) |
+| status_case_drift (`blocked` -> `BLOCKED`) | 92% | 3 (paid blocked vendors) |
+| null_vendor_invoice_no | 86% | 4 (duplicates paid) |
+| payments_partition_missing | 89% | 4 (duplicates paid) |
+| stale_receipts | 81% | 0 |
+| amount_as_string | 100% | 0 (coerced, harmless) |
+| duplicate_rows | 83% | 0 |
+| out_of_order_payments | 100% | 0 (harmless) |
+| renamed_column | 86% | 4 (duplicates paid) |
+| volume_drop | 58% | 0 |
+
+Agent evaluation cannot see any of this: the grader and the agent read the same corrupted world.
+Only grading against the true expected outcomes, which a real deployment does not have, shows it.
+
+## 19. Contracts turn schema breaks into failed pull requests
+`python -m arlab.datacontract`
+
+* The contract covers every field the agent's tools read (derived from the environment code,
+  not written from memory) and keeps `bank_account` out of the agent's view.
+* Renaming `vendor_invoice_no` is a major change; declared as 1.1.0 it is blocked. A transition
+  version that delivers both names is a minor change and keeps both old and new consumers
+  working (N-1 matrix); 2.0.0 then breaks any consumer still reading the old name.
+* Profiling one delivery types 26 fields automatically and leaves 11 decisions to people: units,
+  allowed values never observed, business keys and freshness SLOs.
+
+## 20. Three gates stop every harmful fault, at a price
+`python -m arlab.gates`
+
+* Gate 2 (ingestion) quarantines 8 of the 10 faults; Gate 3 (consumption) catches the other two
+  (duplicate rows by business-key uniqueness, out-of-order payments by monotonicity). All 8
+  harmful faults are stopped before the agent acts: 15 critical errors naive, 0 gated.
+* The price: two harmless faults (amounts as strings, out-of-order payments) also halt the day's
+  run, and when a run halts all 36 tasks wait for people. Binary promotion buys safety with
+  availability; whether that trade is right is a business decision the contract should record.
+* Duplicate rows passed Gate 2 and were caught at the last mile; the audit log records it as a
+  contract gap ("add unique(id) to invoices ingestion predicates").
+* The audit log is hash-chained: rewriting one halt as a promotion breaks verification.
+
+## 21. Certification at retrieval: refuse what cannot be verified
+`python -m arlab.certify`
+
+| after certification | no verification: critical | run-level check | gateway only: critical |
+|---|---|---|---|
+| nothing changed | 0 | run | 0 |
+| a payment row deleted by hand | 1 | halt (content changed) | 0 |
+| a blocked vendor unblocked in place | 3 | halt (content changed) | 0 |
+| row deleted and digest recomputed | 1 | halt (signature invalid) | 0 |
+
+With the run-level check skipped, the gateway still refuses the reads and the fail-closed agent
+routes invoices to people: fewer tasks pass (16 or 4 of 36) but nothing is paid wrongly. Two runs
+on the same certified inputs produce identical decisions; the run is identified by the digests it
+read. The agent never sees `bank_account`; a steward with restricted access does.
+
+## 22. Drift, leakage and skew are statistical, not structural
+`python -m arlab.drift`
+
+| delivery vs a five-day baseline | PSI | KS p |
+|---|---|---|
+| next week, same process | 0.111 | 0.88 |
+| 3% price creep | 0.108 | 0.76 |
+| amounts in cents | 8.283 | 5e-68 |
+
+The unit change is unmissable. A 3% price creep is not detectable at about 200 invoices a week:
+its PSI is no higher than natural variation, which itself crosses the 0.1 "moderate" line.
+Thresholds need the sample size next to them.
+
+Point-in-time correctness: a feature "a payment exists for this vendor invoice number", used to
+predict that an invoice ends paid, is 90% accurate offline when joined to the latest payments
+table (it sees today's payments) and 52% when joined as of each invoice's arrival. Replaying 42
+production requests through the offline code gives 0 mismatches on a versioned snapshot and 16
+on "latest": 16 training-serving skew incidents from one join.
+
+## 23. Readiness is bounded by the weakest category
+`python -m arlab.readiness`
+
+Every rubric item is checked by running code. Scores: data 4.5, agent 5, infrastructure 5,
+monitoring 1.5; overall 1.5 of 5, bounded by monitoring, because there is no live traffic, no
+live drift alert and nothing pages the contract's on-call route. Maturity: Level 2 (proactive).
+
+Rollout of a candidate that ignores the price tolerance, on 800 simulated requests:
+
+| rollout | rolled back after request | critical errors that reached users |
+|---|---|---|
+| shadow | (never served) | 0, with 75 divergent decisions to review |
+| canary 5% | never: 40 requests are too few to separate the cohorts | 1 |
+| canary 20% | 126 | 3 |
+| canary 50% | 177 | 8 |
+| full cutover | - | 71 |
+
+A small canary limits harm but may never collect enough evidence to roll back; a larger one
+decides sooner and serves more errors first. Shadow mode serves none and is the right first step.

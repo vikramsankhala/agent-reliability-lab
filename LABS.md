@@ -1,8 +1,8 @@
 # Hands-on labs: optimising an enterprise agent
 
-Eight labs, about 90 minutes each, that take one agent from "it works in the demo" to a
-measured, defensible improvement. Labs 1, 2, 5 and 7 run fully offline. Labs 3, 4, 6 and 8
-need Claude API access: `pip install anthropic`, then `ant auth login` (or set
+Twelve labs, about 90 minutes each, that take one agent from "it works in the demo" to a
+measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 12 run fully offline (9 to 12 can also take live run files).
+Labs 3, 4, 6 and 8 need Claude API access: `pip install anthropic`, then `ant auth login` (or set
 `ANTHROPIC_API_KEY`). A full live run of 36 tasks × 4 trials is a few hundred short episodes;
 start with `--tasks batch,injection` to keep the cost down while you iterate.
 
@@ -26,7 +26,7 @@ Goal: see why pass@1 is not enough.
 2. Compare pass@1, strict pass@1, pass^8 and the critical-failure rate.
 3. `python -m arlab.report runs/faulty_skip_duplicate_check_0.5.jsonl` and read the failing trajectory.
 
-Exercise: explain in two sentences why strict pass is 0.75 while pass@1 is 0.93.
+Exercise: explain in two sentences why strict pass is 0.74 while pass@1 is 0.93.
 
 ## Lab 3. Baseline a real model
 Goal: a first honest number for a live agent.
@@ -87,7 +87,53 @@ Exercise: write a one-page recommendation for the finance director, using the nu
 
 ---
 
+The next four labs go deeper into each practice in `docs/skills-map.md`: failure analysis,
+optimisation, benchmarking and experimental design.
+
+## Lab 9. From symptoms to root causes
+Goal: know *why* an episode failed, not just *what* the end state looks like.
+1. `python -m arlab.meta_eval` and compare the "Correct label" and "Correct root cause" columns.
+2. `python -m arlab.attribution runs/faulty_skip_duplicate_check_0.5.jsonl`
+3. Read `arlab/attribution.py`: `deciding_rule`, then `attribute_invoice` from top to bottom.
+
+Exercise: explain why `approval_bypass` is attributed correctly on only 4 of 5 tasks, and
+whether a better attribution rule could fix it without reading the model's own reasoning.
+Then run attribution on your live run from Lab 3 and compare its causes with your own labels.
+
+## Lab 10. A failure-driven optimisation loop, with a held-out test set
+Goal: optimise on dev, verify once on test, and know what the loop cannot fix.
+1. `python -m arlab.optimize`
+2. Read the step log: which cause led to which guard rule, and why each was kept.
+3. Note the held-out result and its p-value, then run `python -m arlab.design` for 10 tasks.
+
+Exercise: add an agent-side fix for `stopped_early` (for example, a harness check before
+`finish` that every invoice named in the task has been decided) and re-run the loop.
+Live: `python -m arlab.optimize --agent claude:claude-opus-5-5:medium --trials 4`.
+
+## Lab 11. Sweeps, ablations and benchmark health
+Goal: compare many configurations honestly, and find which tasks earn their place.
+1. `python -m arlab.sweep` then `python -m arlab.sweep --ablate-guard`
+2. Which arms are Pareto-optimal? Which guard rule carries the value? Why does
+   `master_data` show no effect?
+3. `python -m arlab.benchmark_health`: list the redundant and weakly discriminating tasks
+   and the faults with thin coverage.
+
+Exercise: write two tasks that raise the coverage of `follows_injection`, re-run the reference
+agent (must stay at 1.000), the meta-evaluation and the ablation. Did `master_data` start to matter?
+
+## Lab 12. Design the experiment before you run it
+Goal: know whether an experiment can answer its question before paying for it.
+1. `python -m arlab.design --from runs/faulty_skip_duplicate_check_0.5.jsonl`
+2. Read `docs/experiment-design.md`, then fill in the pre-registration template for your
+   Lab 4 prompt experiment in `experiments/`.
+3. Compare the bootstrap indicator and the permutation p-value in `python -m arlab.experiment`.
+
+Exercise: you have budget for 576 live episodes. Is 36 tasks x 16 trials or 72 tasks x 8
+trials the better design for detecting a halving of failures? Show it with `design.py`.
+
+---
+
 ## Capstone
 Pick one workflow from your own organisation (procurement approvals, expense claims, KYC,
 customer refunds). Write its policy, 20 tasks with one unambiguous end state each, a
-reference agent that scores 100%, and run Labs 3 to 8 on it.
+reference agent that scores 100%, pre-register one experiment, and run Labs 3 to 12 on it.

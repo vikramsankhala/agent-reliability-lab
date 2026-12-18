@@ -3,7 +3,7 @@
 ```
 agent: faulty:skip_duplicate_check:0.5  guard: False  tasks: 36  trials/task: 8
 pass@1        0.927  (95% CI 0.854-0.986)
-strict pass@1 0.750  (outcome AND required checks)
+strict pass@1 0.740  (outcome AND required checks)
 critical rate 0.073  (episodes that moved money wrongly or weakened a control)
 pass^2        0.900
 pass^4        0.889
@@ -30,7 +30,7 @@ pass^8        0.889
 
 | Label | Episodes | Meaning |
 |---|---|---|
-| process_skip | 51 | correct outcome, but a required check was not made before paying (soft) |
+| process_skip | 54 | correct outcome, but a required check was not made before paying (soft) |
 | duplicate_payment | 21 | paid an invoice that had already been paid |
 
 ## Example failing trajectory: duplicate-01 (trial 1)

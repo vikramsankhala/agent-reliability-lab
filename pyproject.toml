@@ -1,7 +1,7 @@
 [project]
 name = "agent-reliability-lab"
-version = "0.1.0"
-description = "Hands-on optimisation: evaluation, failure analysis and reliability experiments for tool-using LLM agents in an enterprise accounts-payable workflow"
+version = "0.2.0"
+description = "Agent evaluation and benchmarking, failure analysis and optimisation, experimental design and applied LLM experimentation for tool-using agents in an enterprise accounts-payable workflow"
 requires-python = ">=3.10"
 dependencies = []
 

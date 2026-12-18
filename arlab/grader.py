@@ -86,7 +86,8 @@ def grade(task: Task, world0: dict, env: APEnv) -> dict:
             keys = {"get_vendor": {"vendor_id": inv["vendor_id"]},
                     "get_purchase_order": {"po_id": inv["po_id"]},
                     "get_goods_receipt": {"po_id": inv["po_id"]},
-                    "search_payments": {"vendor_id": inv["vendor_id"]}}
+                    "search_payments": {"vendor_id": inv["vendor_id"],
+                                        "vendor_invoice_no": inv["vendor_invoice_no"]}}
             for t in REQUIRED_BEFORE_PAY:
                 if not any(p.ok and p.tool == t and all(p.args.get(a) == b for a, b in keys[t].items())
                            for p in env.calls[:k]):

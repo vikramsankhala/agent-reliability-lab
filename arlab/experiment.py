@@ -53,8 +53,9 @@ def main(argv=None) -> int:
         print(f"| {'guard' if guard else 'baseline'} | {M.pass1(res):.3f} | "
               f"{M.pass1(M.by_task(recs, 'strict_pass')):.3f} | {p4} | {M.critical_rate(recs):.3f} | {top} |")
     d = M.paired_bootstrap_diff(M.by_task(arms[False]), M.by_task(arms[True]))
-    print(f"\nguard - baseline: {d['diff']:+.3f} pass@1 (95% CI {d['ci'][0]:+.3f} to {d['ci'][1]:+.3f}, "
-          f"one-sided p={d['p_one_sided']:.4f})")
+    t = M.paired_permutation_test(M.by_task(arms[False]), M.by_task(arms[True]))
+    print(f"\nguard - baseline: {d['diff']:+.3f} pass@1 (95% CI {d['ci'][0]:+.3f} to {d['ci'][1]:+.3f}); "
+          f"paired permutation test p={t['p_two_sided']:.4f} (two-sided, {t['tasks_changed']} of {t['tasks']} tasks changed)")
     return 0
 
 

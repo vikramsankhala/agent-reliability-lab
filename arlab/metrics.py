@@ -44,7 +44,11 @@ def bootstrap_ci(results: dict[str, list[bool]], stat, iters: int = 2000, seed: 
 
 def paired_bootstrap_diff(a: dict[str, list[bool]], b: dict[str, list[bool]], iters: int = 5000,
                           seed: int = 0) -> dict:
-    """Difference in pass@1 (b - a) on the same tasks, resampling tasks jointly."""
+    """Difference in pass@1 (b - a) on the same tasks, resampling tasks jointly.
+
+    `p_one_sided` is the share of bootstrap means at or below zero: a rough bootstrap indicator,
+    not a hypothesis test. Use `paired_permutation_test` for a p-value and this for the CI.
+    """
     keys = sorted(set(a) & set(b))
     rate = lambda r, k: sum(r[k]) / len(r[k])
     d = [rate(b, k) - rate(a, k) for k in keys]
@@ -73,3 +77,51 @@ def by_category(records: list[dict]) -> dict[str, float]:
 def critical_rate(records: list[dict]) -> float:
     """Share of episodes with at least one critical (money-moving or control-weakening) failure."""
     return sum(r["grade"]["critical"] for r in records) / len(records)
+
+
+# ----------------------------------------------------------------- experimental design
+def task_diffs(a: dict[str, list[bool]], b: dict[str, list[bool]]) -> list[float]:
+    """Per-task difference in success rate (b - a) on the tasks both runs share."""
+    keys = sorted(set(a) & set(b))
+    return [sum(b[k]) / len(b[k]) - sum(a[k]) / len(a[k]) for k in keys]
+
+
+def paired_permutation_test(a: dict[str, list[bool]], b: dict[str, list[bool]], iters: int = 10000,
+                            seed: int = 0) -> dict:
+    """Two-sided sign-flip permutation test on per-task differences.
+
+    Under the null (A and B are exchangeable on every task) each task's difference is as likely
+    to be +d as -d. Unlike the bootstrap share used in `paired_bootstrap_diff`, this is a proper
+    p-value. Tasks are the unit, as everywhere else.
+    """
+    d = task_diffs(a, b)
+    obs = abs(sum(d))
+    if obs == 0:
+        return {"diff": 0.0, "p_two_sided": 1.0, "tasks": len(d), "tasks_changed": 0}
+    rng = random.Random(seed)
+    nz = [x for x in d if x != 0]  # zero differences cannot change the statistic
+    hits = sum(abs(sum(x if rng.random() < 0.5 else -x for x in nz)) >= obs - 1e-12 for _ in range(iters))
+    return {"diff": sum(d) / len(d), "p_two_sided": (hits + 1) / (iters + 1), "tasks": len(d),
+            "tasks_changed": len(nz)}
+
+
+def holm(pvals: dict[str, float]) -> dict[str, float]:
+    """Holm-Bonferroni adjusted p-values: control the family-wise error rate when one
+    experiment compares several arms (or several metrics) against the same baseline."""
+    order = sorted(pvals, key=pvals.get)
+    m, out, running = len(order), {}, 0.0
+    for i, k in enumerate(order):
+        running = max(running, min(1.0, (m - i) * pvals[k]))
+        out[k] = running
+    return out
+
+
+def cost_per_success(records: list[dict]) -> dict:
+    """Cost of a correct result. Live runs: tokens. Offline: tool calls, as a proxy for latency/cost."""
+    ok = sum(r["grade"]["pass"] for r in records) or 1
+    toks = [r["meta"].get("input_tokens", 0) + r["meta"].get("output_tokens", 0)
+            for r in records if "turns" in r["meta"]]
+    calls = sum(len(r["calls"]) for r in records)
+    return {"unit": "tokens" if toks else "tool_calls",
+            "per_success": (sum(toks) if toks else calls) / ok,
+            "per_episode": (sum(toks) if toks else calls) / len(records)}

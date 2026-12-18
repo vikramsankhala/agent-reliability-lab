@@ -1,7 +1,7 @@
 # Hands-on labs: optimising an enterprise agent
 
-Twelve labs, about 90 minutes each, that take one agent from "it works in the demo" to a
-measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 12 run fully offline (9 to 12 can also take live run files).
+Twenty labs, about 90 minutes each, that take one agent from "it works in the demo" to a
+measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 20 run fully offline (9 to 20 can also take live run files).
 Labs 3, 4, 6 and 8 need Claude API access: `pip install anthropic`, then `ant auth login` (or set
 `ANTHROPIC_API_KEY`). A full live run of 36 tasks × 4 trials is a few hundred short episodes;
 start with `--tasks batch,injection` to keep the cost down while you iterate.
@@ -133,7 +133,73 @@ trials the better design for detecting a halving of failures? Show it with `desi
 
 ---
 
+# Labs 13 to 20: the deck's chapters on the same case (version 0.3)
+
+All offline. Map of chapters to code: [docs/deck-map.md](docs/deck-map.md).
+
+## Lab 13. Tier 1: assertions from a machine-readable contract
+Goal: catch what can be caught for free, on every trace. (Deck chapters 1, 8, 14.)
+1. `python -m arlab.assertions --contract`, then read `arlab/assertions.py`.
+2. `python -m arlab.assertions runs/faulty_skip_duplicate_check_0.5.jsonl`
+3. Run every fault at rate 1 and list which ones no assertion can see. Why?
+
+Exercise: add a `max_calls_per_invoice` limit to `CONTRACT` and the assertion that enforces it.
+Which agent in `progress.py` does it catch?
+
+## Lab 14. Tier 2: stepwise evaluation and the cascade
+Goal: localise a failure to a stage, and see how errors propagate. (Chapters 2, 3.)
+1. `python -m arlab.stages`
+2. Why does a tool-selection error usually end in a right outcome, and still fail synthesis?
+3. Find one invoice that ended right with a failed node and read its trajectory.
+
+## Lab 15. Counterfactual debugging and synchronised persistence
+Goal: find the decisive step by changing it, not by guessing. (Chapters 4, 9.)
+1. `python -m arlab.replay`
+2. Pick a failing batch episode; call `counterfactual_debug` and then `branch` at the decisive
+   step and one step later. Explain the difference.
+3. Use `same_progress_branching` to run the reference and a faulty policy from one snapshot.
+
+## Lab 16. Tier 3: progress, lucky hits and efficiency
+Goal: tell robust execution from luck. (Chapters 5, 10.)
+1. `python -m arlab.progress`
+2. Two agents score pass@1 0.97 and 1.00. Which would you deploy, and what evidence decides it?
+
+Exercise: add an SRU `decision_cited` (the hold names its evidence) and recompute coverage.
+
+## Lab 17. GroundEval tracks: silence, perspective, counterfactual
+Goal: verify claims, scope and causes deterministically. (Chapters 5, 11, 13.)
+1. `python -m arlab.groundeval`
+2. `lock` a record, change one result, run `verify_lock`.
+3. Why does the Silence track flag a "no prior payment" claim that happens to be true?
+
+Exercise: write an agent that holds an invoice as `duplicate` because the same vendor was paid
+the same amount last week. Which track catches it, and how?
+
+## Lab 18. The diagnostic knowledge graph
+Goal: one vocabulary for failures, at the level where it is actionable. (Chapters 6, 11, 12.)
+1. `python -m arlab.dkg`
+2. Read the v1 misses and the gap queue; explain each rule in `EXPANSION`.
+3. `localise` three failing episodes. Which level would you put on a dashboard, and which in a ticket?
+
+## Lab 19. LLM judges you can trust (or not)
+Goal: measure a judge before believing it. (Chapters 1, 4, 15, 17.)
+1. `python -m arlab.judge` (simulated judge)
+2. Live: score 20 episodes with `ClaudeJudge()` and run `calibrate`, `paired_discrimination`
+   and `variance` on it. Compare with the simulated numbers.
+3. Run `hitl_cycle` on two months where month 2 has a higher fault rate.
+
+## Lab 20. The production loop
+Goal: run evaluation as infrastructure. (Chapters 4, 7, 16, 17.)
+1. `python -m arlab.pipeline` then `python -m arlab.production`
+2. With a budget of 60 human labels, how would you allocate them, and why?
+3. Which production failures became new benchmark cases, and why were the others rejected?
+
+Exercise: wire `expand_benchmark` and `benchmark_health` together: add the new cases, retire the
+least discriminating ones, and keep the benchmark at 36 tasks.
+
+---
+
 ## Capstone
 Pick one workflow from your own organisation (procurement approvals, expense claims, KYC,
 customer refunds). Write its policy, 20 tasks with one unambiguous end state each, a
-reference agent that scores 100%, pre-register one experiment, and run Labs 3 to 12 on it.
+reference agent that scores 100%, pre-register one experiment, and run Labs 3 to 20 on it.

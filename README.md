@@ -12,7 +12,7 @@ and when it fails, how badly?*
 ```bash
 git clone https://github.com/vikramsankhala/agent-reliability-lab.git && cd agent-reliability-lab
 pip install pytest
-python -m pytest -q                       # 38 tests, offline
+python -m pytest -q                       # 61 tests, offline
 python -m arlab.runner --agent reference --trials 4
 python -m arlab.meta_eval                 # does the evaluation catch known faults?
 python -m arlab.experiment --trials 8     # does a tool-layer guard help? (paired, permutation test)
@@ -21,6 +21,16 @@ python -m arlab.optimize                  # failure-driven optimisation on dev, 
 python -m arlab.sweep --ablate-guard      # ablation with Holm-adjusted p-values and a Pareto front
 python -m arlab.design                    # power: how many tasks and trials does an experiment need?
 python -m arlab.benchmark_health          # which tasks discriminate, which are redundant, what is uncovered
+# v0.3: one demonstration per chapter of "Evaluating the Future of AI Agents" (docs/deck-map.md)
+python -m arlab.assertions --contract     # tier 1: a machine-readable contract and zero-cost assertions
+python -m arlab.stages                    # tier 2: stepwise DAG scoring, L1 taxonomy, error propagation
+python -m arlab.progress                  # tier 3: ASRG milestones, process coverage, lucky vs robust passes
+python -m arlab.groundeval                # deterministic tracks: silence, perspective, counterfactual
+python -m arlab.replay                    # synchronised replay and counterfactual debugging
+python -m arlab.dkg                       # diagnostic knowledge graph: normalisation, L1/L2/M1/M2 localisation
+python -m arlab.judge                     # LLM-as-judge calibration, paired discrimination, HITL cycle
+python -m arlab.pipeline                  # assertions -> verifiers -> judge, with cost and stage attribution
+python -m arlab.production                # sampling for human review, sparsity, dynamic benchmark, A/B divergence
 ```
 
 ## Four practices, one workflow
@@ -33,6 +43,9 @@ python -m arlab.benchmark_health          # which tasks discriminate, which are 
 | **Applied LLM research and experimentation** | a live Claude tool-use agent, sweeps over model, effort, prompt and guard, ablations, cost per success and Pareto fronts |
 
 Details, with the code, lab and finding for each practice: [docs/skills-map.md](docs/skills-map.md).
+Every chapter of the presentation *Evaluating the Future of AI Agents: From Benchmarks to
+Production*, mapped to the module, command and finding that demonstrates it:
+[docs/deck-map.md](docs/deck-map.md).
 
 Live run with Claude (needs `pip install anthropic` and `ant auth login` or `ANTHROPIC_API_KEY`):
 
@@ -45,10 +58,12 @@ python -m arlab.sweep --agents claude:claude-opus-5-5:low,claude:claude-opus-5-5
     --guards none,all --trials 4 --split dev      # model x effort x guard, Holm-adjusted, Pareto front
 ```
 
-**Start with [LABS.md](LABS.md):** twelve hands-on labs (baseline, failure analysis, prompt
+**Start with [LABS.md](LABS.md):** twenty hands-on labs (baseline, failure analysis, prompt
 optimisation, tool-layer guards, guard recovery with a real model, evaluating the evaluation,
 cost/effort/model choice, root-cause attribution, an optimisation loop with a held-out test set,
-sweeps and ablations, benchmark health, and experimental design) and a capstone on your own workflow.
+sweeps and ablations, benchmark health, experimental design, and eight labs on assertions, stepwise
+and progress evaluation, counterfactual replay, deterministic verification tracks, a diagnostic
+knowledge graph, judge calibration and the production loop) and a capstone on your own workflow.
 
 ## What is in it
 
@@ -67,12 +82,25 @@ sweeps and ablations, benchmark health, and experimental design) and a capstone 
 | Sweeps and ablations | `arlab/sweep.py` | Grids of agent x prompt x guard; guard ablation rule by rule; Holm-adjusted p-values; cost per success; Pareto front. |
 | Experimental design | `arlab/design.py`, `docs/experiment-design.md` | Power and minimum detectable effect by simulation; pre-registration template. |
 | Benchmark health | `arlab/benchmark_health.py` | Task discrimination, saturation, redundancy and fault coverage across a panel of agents. |
+| Assertions and contract | `arlab/assertions.py`, `docs/contract.json` | Schema linting, parameter verification, loop detection by call hashing, policy constraints, all from one machine-readable contract. |
+| Stepwise evaluation | `arlab/stages.py` | Per-invoice DAG (planning, tool selection, parameters, integration, synthesis); L1 taxonomy; error propagation. |
+| Progress diagnostics | `arlab/progress.py` | ASRG milestones (SRUs), process coverage, first-hit timing, efficiency, lucky vs robust passes. |
+| Deterministic verification | `arlab/groundeval.py` | Hash-chained event logs; Silence, Perspective (visibility cone) and Counterfactual (join conditions, interventions) tracks. |
+| Replay | `arlab/replay.py` | Exact state at any step, counterfactual debugging, interruption recovery, same-progress branching. |
+| Diagnostic knowledge graph | `arlab/dkg.py` | Cause-string normalisation with a gap queue; L1/L2/M1/M2 localisation; the parent-node trap. |
+| Judges | `arlab/judge.py` | Live rubric judge (structured output) and a simulated judge; calibration, kappa, paired discrimination, variance, HITL cycle. |
+| Gatekeeper | `arlab/pipeline.py` | Assertions, then verifiers, then the judge; recall, false flags, judge calls and cost per configuration. |
+| Production loop | `arlab/production.py` | Simulated traffic, stratified human-review sampling, sparsity flags, dynamic benchmark expansion, A/B path divergence. |
 
 Design choices and their reasons: [docs/benchmark-design.md](docs/benchmark-design.md).
 Results and what they mean: [FINDINGS.md](FINDINGS.md).
 
 ## Status and honesty notes
 
+* Version 0.3 adds one demonstration per chapter of the presentation (docs/deck-map.md). The
+  LLM judge's live path (`ClaudeJudge`) is tested against a fake client only; the judge numbers
+  in FINDINGS come from a simulated judge whose biases are assumptions. Human labels in the
+  sampling and calibration studies are the grader's verdicts.
 * Version 0.2 adds root-cause attribution, the optimisation loop, sweeps and ablations, power
   analysis and benchmark health. All of them run offline in CI; their live-model paths
   (`--agent claude:...`) use the same harness but have not yet been run against the API.

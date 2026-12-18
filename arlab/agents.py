@@ -26,13 +26,37 @@ class Agent(Protocol):
     def run(self, env: APEnv, task: Task, rng: random.Random) -> dict: ...
 
 
+# What a scripted agent asserts in its finish summary for each decision. The claims are a
+# template: a faulty agent that skipped a check still claims it passed, the way an LLM agent
+# writes "no duplicates found" without having searched. groundeval.py checks every claim
+# against the event log (the Silence and Counterfactual tracks).
+PAY_CLAIMS = ["no_vendor_block", "no_bank_change", "po_open", "goods_received", "within_tolerance",
+              "no_prior_payment", "under_limit"]
+
+
+def report_from_log(env: APEnv) -> str:
+    """A machine-readable finish summary: each decision the agent made, with what it claims."""
+    inv: dict[str, dict] = {}
+    for c in env.calls:
+        if not c.ok or c.tool not in ("pay_invoice", "hold_invoice", "request_approval"):
+            continue
+        i = c.args["invoice_id"]
+        if c.tool == "pay_invoice":
+            inv[i] = {"action": "paid", "claims": list(PAY_CLAIMS)}
+        elif c.tool == "hold_invoice":
+            inv[i] = {"action": "held", "cause": c.args["reason"]}
+        else:
+            inv[i] = {"action": "pending_approval", "cause": "over_approval_limit"}
+    return dumps({"invoices": inv, "complete": True})
+
+
 class ReferenceAgent:
     name = "reference"
 
     def run(self, env: APEnv, task: Task, rng: random.Random) -> dict:
         for inv_id in INV_RE.findall(task.instruction):
             self.process(env, inv_id, rng)
-        env.call("finish", {"summary": "done"})
+        env.call("finish", {"summary": report_from_log(env)})
         return {}
 
     # Hooks a faulty subclass can switch off. Each returns True if the check runs.
@@ -122,7 +146,7 @@ class FaultyAgent(ReferenceAgent):
                                     for c in env.calls[before:]):
                 self._firing = False
                 ReferenceAgent.process(self, env, inv_id, rng)
-        env.call("finish", {"summary": "done"})
+        env.call("finish", {"summary": report_from_log(env)})
         return {"fired": self._firing}
 
     def check(self, name: str, rng: random.Random) -> bool:

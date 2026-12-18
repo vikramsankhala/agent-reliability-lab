@@ -15,3 +15,11 @@ jobs:
       - run: python -m arlab.sweep --ablate-guard --trials 4
       - run: python -m arlab.design --sims 300
       - run: python -m arlab.benchmark_health
+      - run: python -m arlab.stages
+      - run: python -m arlab.progress
+      - run: python -m arlab.groundeval
+      - run: python -m arlab.replay
+      - run: python -m arlab.dkg
+      - run: python -m arlab.judge
+      - run: python -m arlab.pipeline
+      - run: python -m arlab.production

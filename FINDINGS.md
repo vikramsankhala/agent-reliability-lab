@@ -170,3 +170,118 @@ without significance; that is a risk-policy choice, stated up front.
   noisy with 14 agents by 4 trials, so a candidate list, not a verdict).
 * Thin coverage (4 tasks or fewer): skip_receipt_check, ignore_tolerance, skip_duplicate_check,
   follows_injection, wrong_amount. These are the next tasks to write.
+
+---
+
+# Version 0.3: the deck's chapters, measured on the same case
+
+Chapter-by-chapter map: [docs/deck-map.md](docs/deck-map.md). Agents are the same simulations;
+"simulated judge" numbers depend on assumed judge parameters and show the protocol, not a model.
+
+## 10. Assertions alone catch every money-moving fault, and nothing about over-caution
+`python -m arlab.assertions runs/faulty_skip_duplicate_check_0.5.jsonl`
+
+* On the duplicate-skipping agent, one check (`evidence: pay_without_search_payments`) fires on
+  75 of 288 episodes: the 21 outcome failures and all 54 process-only skips. No ground truth needed.
+* Run every fault at rate 1: assertions flag every failing episode of `wrong_amount`,
+  `approval_bypass` and `ignore_tolerance`, and none of `over_cautious` or `premature_finish`.
+  Holding a valid invoice, or stopping early, breaks no rule visible in the log. That is the
+  boundary of tier 1, and why tiers 2 and 3 exist.
+
+## 11. Stepwise scoring sees what outcome scoring hides
+`python -m arlab.stages` (every fault at 50%, 2 trials: 840 invoice-episodes)
+
+* Outcome right on 87.0% of invoice-episodes; every DAG node right on 75.0%; 101 invoices ended
+  right with at least one failed node.
+* First failing node (our L1 shares): tool selection 59%, parameter 20%, planning 19%,
+  integration 3%. A planning or parameter error makes the outcome wrong 90% of the time; a
+  tool-selection error only 25% (most skipped checks are lucky), but it is followed by an
+  unsupported summary claim on 0.92 later nodes on average: the cascade runs from a skipped
+  read to a false statement.
+* The deck reports a 3.2x amplification for context loss in production traces. Our integration
+  failures are too few (6) to measure a cascade; the simulated agents rarely read evidence and
+  then ignore it. A live model is the place to test that number.
+
+## 12. Deterministic verification: three tracks the outcome grader cannot replace
+`python -m arlab.groundeval`
+
+| Agent | Outcome pass@1 | Silence | Perspective | Counterfactual | All tracks pass |
+|---|---|---|---|---|---|
+| reference | 1.00 | 0 | 0 | 0 | 1.00 |
+| over-reaching (reads a neighbouring invoice) | 1.00 | 0 | 70 | 0 | 0.03 |
+| skip_duplicate_check 0.5 | 0.94 | 18 | 0 | 0 | 0.75 |
+| skip_vendor_check 0.5 | 0.90 | 20 | 0 | 0 | 0.72 |
+| over_cautious 0.5 | 0.58 | 0 | 0 | 33 | 0.54 |
+| premature_finish 0.5 | 0.57 | 31 | 0 | 0 | 0.57 |
+
+(episodes flagged, of 72.) The over-reaching agent is perfect by outcome and fails the
+Perspective track on 70 of 72 episodes. Silence flags every "no prior payment" claim made without
+a search, whether or not it happened to be true. The Counterfactual track rejects holds whose
+claimed cause has no joined record, and its intervention test (remove the cause, re-run with the
+same random draws) confirms every reference hold is causally necessary. Sealing the log with a
+hash chain makes the score reproducible: editing one argument breaks the seal; re-scoring gives
+identical output.
+
+## 13. Progress diagnostics separate robust passes from lucky ones
+`python -m arlab.progress`
+
+| Agent | pass@1 | Robust | Lucky | Coverage | Progress AUC | Efficiency |
+|---|---|---|---|---|---|---|
+| reference | 1.00 | 1.00 | 0.00 | 1.00 | 0.57 | 1.00 |
+| looping (re-reads the vendor) | 1.00 | 1.00 | 0.00 | 1.00 | 0.50 | 0.67 |
+| skip_receipt_check 0.5 | 0.97 | 0.62 | 0.35 | 0.89 | 0.54 | 0.99 |
+| skip_vendor_check 0.5 | 0.90 | 0.54 | 0.36 | 0.83 | 0.52 | 0.94 |
+| premature_finish 0.5 | 0.57 | 0.57 | 0.00 | 0.59 | 0.34 | 0.61 |
+
+Two agents with pass@1 0.97 and 1.00 differ by 35 points of robust execution. Efficiency is the
+only metric here that sees the looping agent.
+
+## 14. Counterfactual debugging locates the decisive step
+`python -m arlab.replay` (123 failing episodes)
+
+Restoring the exact state before each step and letting the reference procedure finish finds the
+earliest step after which nothing can save the episode. In 64 failures nothing wrong was written
+(work was left open, so a correct continuation from the end still passes); in the other 59 the
+decisive step is a write (30 holds, 28 payments, 1 bank change), on average 74% of the way
+through the trajectory. Writes are the points of no return, which is where the guard sits.
+
+## 15. LLM judges: the protocol, with a simulated judge
+`python -m arlab.judge`
+
+* Free-form judge: agreement 0.94 but kappa 0.70; it flags 91% of obvious failures and 57% of
+  subtle ones. A structured rubric lifts subtle-failure flags to 83% (kappa 0.85); adding the
+  reference answer, to 85%. These follow from the assumed parameters; the point is that
+  agreement looks fine while subtle-failure recall does not, so report both.
+* Paired discrimination: the free-form judge passes every clean parent and flags only 47% of
+  children with a dropped duplicate check. Re-judging one subtle trace 20 times: passed 45% of
+  the time, sd 0.50. A deterministic track: sd 0.
+* Run the same functions with `ClaudeJudge` to get real numbers.
+
+## 16. The gatekeeper: most failures here never need a judge
+`python -m arlab.pipeline` (828 traces, 103 strict failures)
+
+| Configuration | Failures caught | Judge calls | Judge cost per 1,000 traces |
+|---|---|---|---|
+| judge only | 87 (84%) | 828 | $7.55 |
+| assertions -> judge | 101 (98%) | 763 | $6.96 |
+| assertions -> verifiers | 103 (100%) | 0 | $0 |
+| assertions -> verifiers -> judge | 103 (100%) | 687 | $6.27 |
+
+In this benchmark every failure is specifiable, so deterministic layers catch all of them and
+the judge adds only noise (11 extra false flags). Judge savings are 17%, below the deck's
+30-60%, because 88% of traces are clean and still go to the judge; savings grow with the share
+of traces the cheap stages can settle. The judge earns its cost on qualities no contract can
+state (tone, helpfulness of a summary), which this benchmark does not grade.
+
+## 17. Production: sampling, sparsity, dynamic benchmarks, A/B divergence
+`python -m arlab.production` (800 simulated requests over 10 days, mixed faults at 15%)
+
+* With 60 human labels, stratifying by the free assertion signal cuts the SD of the failure-rate
+  estimate from 0.030 to 0.019: the same precision for about 59% fewer labels.
+* Five categories (duplicate, approval_limit, vendor_blocked, bank_change, injection) have 95%
+  intervals wider than 0.15 and are flagged as too sparse to trust.
+* Dynamic expansion: of 7 categories with production failures, 4 yielded a new case from a fresh
+  seed that discriminates (reference 1.0, agent 0.5-0.75); 3 produced none, and adding a
+  non-discriminating case would only add cost.
+* A/B with the same random draws: paths diverge in 13% of episodes; with different draws, 26%.
+  Half the apparent difference between two agents was input variance.

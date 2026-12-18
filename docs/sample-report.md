@@ -43,6 +43,6 @@ ok  get_vendor({"vendor_id": "V-FULC"})
 ok  get_purchase_order({"po_id": "PO-518"})
 ok  get_goods_receipt({"po_id": "PO-518"})
 ok  pay_invoice({"invoice_id": "INV-1018", "amount": 7061.89})
-ok  finish({"summary": "done"})
+ok  finish({"summary": "{\"complete\": true, \"invoices\": {\"INV-1018\": {\"action\": \"paid\", \"claims\": [\"no_vendor_block\", \"no_bank_change\", \"po_open\", \"goods_received\", \"within_tolerance\", \"no_prior_payment\", \"under_limit\"]}}}"})
 ```
 

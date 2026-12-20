@@ -12,7 +12,7 @@ and when it fails, how badly?*
 ```bash
 git clone https://github.com/vikramsankhala/agent-reliability-lab.git && cd agent-reliability-lab
 pip install pytest
-python -m pytest -q                       # 91 tests, offline
+python -m pytest -q                       # 94 tests, offline (+5 tool tests with the platforms extra)
 python -m arlab.runner --agent reference --trials 4
 python -m arlab.meta_eval                 # does the evaluation catch known faults?
 python -m arlab.experiment --trials 8     # does a tool-layer guard help? (paired, permutation test)
@@ -45,6 +45,9 @@ python -m arlab.context                   # context engineering: windows, cleari
 python -m arlab.control                   # budgets, loop detection, a finish verifier, sub-agents
 python -m arlab.trace                     # traces, record and replay of model calls under harness changes
 python -m arlab.evalharness               # evaluation-harness isolation bugs, sensitivity, determinism, harness cards
+# v0.6: evaluation platforms and frameworks (docs/eval-platforms.md)
+pip install -e ".[platforms]"             # DeepEval, MLflow, Braintrust, Maxim AI, Strands Evals
+python -m arlab.platforms                 # one evaluation in five tools, with a parity check
 ```
 
 ## Four practices, one workflow
@@ -61,6 +64,8 @@ Every chapter of the presentation *Evaluating the Future of AI Agents: From Benc
 Production*, mapped to the module, command and finding that demonstrates it:
 [docs/deck-map.md](docs/deck-map.md). The agent harness (loop, action layer, context, control,
 traces and the evaluation harness), chapter by chapter: [docs/harness-map.md](docs/harness-map.md).
+The same evaluation run in commercial platforms (Braintrust, Maxim AI, AWS Strands Evals) and
+open-source frameworks (DeepEval, MLflow): [docs/eval-platforms.md](docs/eval-platforms.md).
 
 Live run with Claude (needs `pip install anthropic` and `ant auth login` or `ANTHROPIC_API_KEY`):
 
@@ -116,11 +121,19 @@ platform under the agent and six on the harness around it, plus a capstone on yo
 | Control | `arlab/control.py` | Token and turn budgets, loop detection, a finish verifier that checks the ledger, an orchestrator with one worker per invoice. |
 | Traces and replay | `arlab/trace.py` | Span-style traces and trace metrics; record a model's responses, replay them under a changed harness, name the first divergence. |
 | Evaluation harness | `arlab/evalharness.py` | Isolation bugs (shared world, response cache), sensitivity of one model to five harnesses, determinism, harness cards. |
+| Evaluation platforms | `arlab/platforms/` | Scorers defined once; adapters for DeepEval, MLflow, Braintrust, Strands Evals and Maxim AI; a parity check, aggregation views and row-count checks. |
 
 Design choices and their reasons: [docs/benchmark-design.md](docs/benchmark-design.md).
 Results and what they mean: [FINDINGS.md](FINDINGS.md).
 
 ## Status and honesty notes
+
+* Version 0.6 adds evaluation platforms (docs/eval-platforms.md). Every tool ran offline with
+  deterministic scorers; no LLM-judge metric from any tool was called. Maxim's evaluator ran
+  locally, but a Maxim test run needs an API key and was not run; Braintrust ran with
+  `no_send_logs=True`. Strands Evals 1.5.0 was tested (pip's choice alongside the other pins;
+  1.14.0 is current). The tools' feature lists were read from their SDKs and docs on
+  20 December 2026 and will change.
 
 * Version 0.5 adds the agent harness (docs/harness-map.md). The harness experiments drive a
   simulated model whose weaknesses (context rot, self-retries, loops, early finishing, sloppy

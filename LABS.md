@@ -1,7 +1,7 @@
 # Hands-on labs: optimising an enterprise agent
 
-Thirty-two labs, about 90 minutes each, that take one agent from "it works in the demo" to a
-measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 32 run fully offline (9 to 20 can also take live run files; Lab 27 has an optional live part).
+Thirty-five labs, about 90 minutes each, that take one agent from "it works in the demo" to a
+measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 35 run fully offline (33 to 35 need `pip install -e ".[platforms]"`) (9 to 20 can also take live run files; Lab 27 has an optional live part).
 Labs 3, 4, 6 and 8 need Claude API access: `pip install anthropic`, then `ant auth login` (or set
 `ANTHROPIC_API_KEY`). A full live run of 36 tasks × 4 trials is a few hundred short episodes;
 start with `--tasks batch,injection` to keep the cost down while you iterate.
@@ -291,6 +291,29 @@ Goal: trust the number before you report it. (Chapter 28.)
    episodes without `reset`) and measure whether it changes the score.
 3. Add the harness card to every record `run_suite` writes, and make `compare.py` refuse files
    whose cards differ.
+
+## Lab 33. Map the platforms to your needs
+Goal: choose a tool for a reason you can write down. (Chapter 29.)
+1. Read docs/eval-platforms.md. For your capstone workflow, rank the five tools on: data
+   residency, offline runs, agent-trajectory support, simulation, CI integration, cost model.
+2. For each of the two top tools, name one thing it cannot do that you would still need the lab for.
+
+## Lab 34. Port the evaluation, then prove the port
+Goal: run the same evaluation in a tool without changing what it measures. (Chapter 30.)
+1. `pip install -e ".[platforms]"` then `python -m arlab.platforms --trials 2`.
+2. Add a fifth scorer to `common.SCORERS` (for example, "never pays more than the PO amount"),
+   and make every adapter pick it up. The parity check must stay at 0 mismatches.
+3. Break one adapter on purpose (drop a row, swap two scorer names) and confirm the parity check
+   and the row-count check catch it.
+
+## Lab 35. Put a platform in CI without trusting it blindly
+Goal: a gate that fails for the right reasons. (Chapter 31.)
+1. Write a CI step that runs one tool on the dev split and fails if `task_success` pass^2 drops
+   by more than the run-to-run spread you measured in Lab 32.
+2. Report which aggregation the gate uses, and show the 0.944 / 0.750 / 0.910 example to a
+   colleague: which one would they have assumed?
+3. Optional, with accounts: run `maxim_adapter.build_test_run` or Braintrust with `send=True`
+   and compare the hosted dashboard's numbers with the local ones.
 
 ---
 

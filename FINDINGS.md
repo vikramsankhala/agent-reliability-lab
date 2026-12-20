@@ -471,3 +471,28 @@ one world shared across a task's trials, 0.949 and 0.897 at less than half the t
 trials inherit finished work); a response cache across trials, 0.923 and 0.923 (every trial a
 copy of the first). Same seed twice gives identical record hashes; seeds 0 to 4 give pass 0.974
 to 1.000 for the full harness, the spread a single run hides.
+
+## 30. Five evaluation tools, one answer, because the scorers are ours
+`python -m arlab.platforms`
+
+288 cases (4 agents × 36 tasks × 2 trials) scored by 4 functions defined once and wrapped for
+DeepEval 4.3.7, MLflow 3.18.2, Braintrust 0.58.0, Strands Evals 1.5.0 and Maxim AI's evaluator
+(maxim-py 3.14.20): 1,152 scores per tool, 0 mismatches against the reference functions. The
+`task_success` scorer equals the lab grader on every case. None of the tools reports pass^k or
+a paired comparison out of the box: pass^2 for the duplicate-skipping agent (0.917) and the
+confidence intervals come from the lab, computed on the same rows.
+
+## 31. The dashboard number depends on the aggregation, and on the scorer you wrote first
+Same per-case scores for the agent that skips duplicate checks half the time: `task_success`
+mean 0.944, "all scorers pass" (DeepEval's test-case pass) 0.750, grand mean over scorers
+(Strands' `overall_score`) 0.910. And an `outcome_only` scorer that checks final invoice states
+gives the agent that obeys injected bank-account changes 0.944, against 0.917 for
+`task_success`: it never looks at what changed outside the task. Neither difference is a tool
+bug; both are choices someone has to state.
+
+## 32. An evaluation tool can drop rows and still report success
+MLflow 3.18.2 with a local SQLite tracking store and its default parallel workers returned 4 of
+30 rows in a small run and took 545 s for 288, without an error. With one worker
+(`MLFLOW_GENAI_EVAL_MAX_WORKERS=1`, `MLFLOW_GENAI_EVAL_MAX_SCORER_WORKERS=1`) it returned all 288
+in 27 s. The adapter now raises if the result has fewer rows than the input. Check row counts
+for every tool, every run.

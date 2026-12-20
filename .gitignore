@@ -3,3 +3,6 @@ __pycache__/
 runs/
 *.egg-info/
 .venv/
+.deepeval/
+mlruns/
+mlflow.db

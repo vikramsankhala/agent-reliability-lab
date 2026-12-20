@@ -1,7 +1,7 @@
 # Hands-on labs: optimising an enterprise agent
 
-Twenty-six labs, about 90 minutes each, that take one agent from "it works in the demo" to a
-measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 26 run fully offline (9 to 20 can also take live run files).
+Thirty-two labs, about 90 minutes each, that take one agent from "it works in the demo" to a
+measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 32 run fully offline (9 to 20 can also take live run files; Lab 27 has an optional live part).
 Labs 3, 4, 6 and 8 need Claude API access: `pip install anthropic`, then `ant auth login` (or set
 `ANTHROPIC_API_KEY`). A full live run of 36 tasks × 4 trials is a few hundred short episodes;
 start with `--tasks batch,injection` to keep the cost down while you iterate.
@@ -243,10 +243,60 @@ Goal: score the system honestly and ship changes safely. (Data deck: chapters 1,
 3. Choose a canary share for a candidate whose critical-error rate is 2%, using `canary` on
    simulated streams. Justify it in terms of errors served versus time to decision.
 
+## Lab 27. Build the loop yourself
+Goal: see that a model only proposes; the harness decides. (Textbook chapter 23.)
+1. `python -m arlab.harness`. Read `Harness.run` in `arlab/harness.py` top to bottom: context,
+   size check, controls, model call, tool calls, results, stop.
+2. Give `SimModel` one weakness at a time (`rot`, `stuck`, `early_finish`, `arg_noise`) and run
+   the bare harness on `run_suite`. Predict the failure label before you run it.
+3. Optional, live: wrap `ClaudeModel("claude-opus-5-5")` in the same `Harness` and run the batch
+   tasks. Compare its labels with the simulated model's, and write down which assumption in
+   `SimModel` the real model contradicts.
+
+## Lab 28. Make every write safe to retry
+Goal: an action layer that survives a flaky world. (Chapter 24.)
+1. `python -m arlab.actions`. Then set `p_lost_ack=1.0` in `flaky_factory` and watch every
+   payment go out twice in the bare loop.
+2. Change the idempotency key in `ActionLayer.execute` to include the amount. Is that safer or
+   less safe when the model corrects a wrong amount? Argue it, then test it.
+3. Add a validation rule to `validate_args` (for example, `invoice_id` must appear in the task),
+   and show which failure label it removes.
+
+## Lab 29. Spend the context window on purpose
+Goal: choose a context strategy with numbers. (Chapter 25.)
+1. `python -m arlab.context`.
+2. Sweep `Compact(trigger=...)` from 2,000 to 6,000 tokens and plot pass and tokens per episode.
+   Where is the knee for this model?
+3. Write a strategy that keeps the last `n` results per invoice instead of the last `n` overall.
+   Does it beat `ClearToolResults`? Explain using the token breakdown of one episode.
+
+## Lab 30. Stop conditions and sub-agents
+Goal: decide when the loop ends, and when to split it. (Chapter 26.)
+1. `python -m arlab.control`.
+2. Set `LoopDetector(k)` for k = 1 to 5. What does k = 1 cost on transient errors that the action
+   layer would have retried? Pick k and defend it.
+3. Make `run_subagents` run workers for independent invoices in any order and show the results
+   do not depend on the order. What would break if two invoices shared a vendor invoice number?
+
+## Lab 31. Trace it, then replay it
+Goal: change the harness without paying for a new evaluation when you do not need one. (Chapter 27.)
+1. `python -m arlab.trace`. Export `Tracer.jsonl()` and compute tool error rate by tool.
+2. Make three harness changes of your own and classify each as replay-exact or divergent before
+   you run `replay_check`. Which of your predictions were wrong, and why?
+
+## Lab 32. Audit the evaluation harness
+Goal: trust the number before you report it. (Chapter 28.)
+1. `python -m arlab.evalharness --card`.
+2. Introduce a third isolation bug (for example, a `Tracer` or `LoopDetector` shared across
+   episodes without `reset`) and measure whether it changes the score.
+3. Add the harness card to every record `run_suite` writes, and make `compare.py` refuse files
+   whose cards differ.
+
 ---
 
 ## Capstone
 Pick one workflow from your own organisation (procurement approvals, expense claims, KYC,
 customer refunds). Write its policy, 20 tasks with one unambiguous end state each, a
 reference agent that scores 100%, pre-register one experiment, and run Labs 3 to 20 on it.
-Then write the data contract for the records it reads and run Labs 21 to 26 on its feed.
+Then write the data contract for the records it reads and run Labs 21 to 26 on its feed, and run
+its agent inside a harness you can defend with Labs 27 to 32.

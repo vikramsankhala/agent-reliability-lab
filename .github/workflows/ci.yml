@@ -30,3 +30,9 @@ jobs:
       - run: python -m arlab.certify
       - run: python -m arlab.drift
       - run: python -m arlab.readiness
+      - run: python -m arlab.harness
+      - run: python -m arlab.actions
+      - run: python -m arlab.context
+      - run: python -m arlab.control
+      - run: python -m arlab.trace
+      - run: python -m arlab.evalharness

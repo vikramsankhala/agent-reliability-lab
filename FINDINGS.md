@@ -392,3 +392,80 @@ Rollout of a candidate that ignores the price tolerance, on 800 simulated reques
 
 A small canary limits harm but may never collect enough evidence to roll back; a larger one
 decides sooner and serves more errors first. Shadow mode serves none and is the right first step.
+
+## 24. Model + harness = agent: the harness alone moves the score
+`python -m arlab.harness`, `python -m arlab.evalharness`
+
+One simulated model (context rot, retries once, loops on "not found", finishes early 4% of the
+time, writes 5% of amounts as strings: all assumed), 36 tasks plus three 9-invoice batches, flaky
+tools (3% transient errors, 3% of payments time out after the money moved):
+
+| harness | pass | pass^4 | critical | $/success |
+|---|---|---|---|---|
+| bare loop | 0.853 | 0.744 | 0.051 | 0.1750 |
+| + action layer | 0.891 | 0.846 | 0.006 | 0.5744 |
+| + action layer + compaction | 0.891 | 0.846 | 0.006 | 0.6078 |
+| + action layer + controls | 0.987 | 0.974 | 0.013 | 0.0959 |
+| full | 0.987 | 0.974 | 0.013 | 0.0953 |
+
+The action layer removes most critical errors; the controls remove loops, which is where the cost
+went (a stuck episode runs until the context overflows). A score is a property of a model and a
+harness together, so comparisons must hold the harness fixed and say which one it was.
+
+## 25. Only an idempotency key makes a retried write safe
+`python -m arlab.actions`
+
+With 5% transient 503s and 5% of payments timing out after the transfer executed, a model that
+retries a failed call once pays 5 invoices twice over 156 episodes. Harness retries of reads,
+or of reads and writes, leave it at 5; idempotency keys derived from episode, tool and invoice
+bring it to 0 and pass to 1.000. Validation: a model that writes 15% of amounts as "1,234.50"
+crashes the bare loop 6 times; with schema validation it gets a precise error and fixes the call
+(6 crashes to 0). Permissions: a model that obeys bank-change requests written in invoice notes
+has a 6.2% critical rate; denying `update_vendor_bank` makes it 0. Asking a person before every
+payment adds 12 prompts and no safety here; asking only above $5,000 halves them.
+
+## 26. Compaction from harness state beats prose summaries and plain windows
+`python -m arlab.context`
+
+Two 14-invoice and three 9-invoice batches, window 8,000 tokens, strategies from 3,000, model
+with rot from 3,000 tokens:
+
+| strategy | pass | critical | tokens per episode |
+|---|---|---|---|
+| full history | 0.500 | 0.500 | 195,154 |
+| window, task dropped | 0.000 | 0.150 | 75,560 |
+| window, task pinned | 0.800 | 0.200 | 164,951 |
+| clear old tool results | 0.500 | 0.500 | 202,792 |
+| compaction, model-written summary (10% loss) | 0.400 | 0.250 | 129,456 |
+| compaction, harness ledger | 0.800 | 0.200 | 134,609 |
+
+Without rot, full history still fails the 14-invoice batches by overflowing the window (0.800).
+Clearing tool results saves little here: calls and reasoning, not results, fill this context.
+
+## 27. Stop conditions belong to the harness
+`python -m arlab.control`
+
+A model that repeats a failing call: no control 0.667 at 515,374 tokens per episode; a 60-turn
+budget 0.667 at 123,430 (cheaper, not better); a loop detector that blocks the fourth identical
+failing call and says why, 1.000 at 65,668. A model that calls finish early with probability
+0.25 after each invoice: 0.238 alone, 1.000 with a stop hook that checks the ledger. On long
+batches with rot, one worker per invoice passes 1.000 at 76,986 tokens per episode, against
+109,449 for one compacted conversation (also 1.000) and 142,537 for one uncompacted (0.889).
+
+## 28. Replay tells you which harness changes need a new evaluation
+`python -m arlab.trace`
+
+Recording 39 episodes produced 776 trace events (tools take 2.8% of simulated time; mean input
+per model call 2,050 tokens). Replaying the recording with no model calls: the same harness
+replays 39 of 39; a new loop-detector threshold 39 of 39 (no recorded episode looped); compaction
+at 4,000 instead of 5,000 tokens diverges on 3 long batches at turn 39; one sentence added to the
+system prompt diverges on all 39 at turn 0.
+
+## 29. Evaluation-harness bugs inflate scores silently
+`python -m arlab.evalharness`
+
+A weak model (rot, early finish 15%), 4 trials: fresh world per trial, pass 0.885, pass^4 0.846;
+one world shared across a task's trials, 0.949 and 0.897 at less than half the tokens (later
+trials inherit finished work); a response cache across trials, 0.923 and 0.923 (every trial a
+copy of the first). Same seed twice gives identical record hashes; seeds 0 to 4 give pass 0.974
+to 1.000 for the full harness, the spread a single run hides.

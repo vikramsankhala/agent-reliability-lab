@@ -1,6 +1,6 @@
 [project]
 name = "agent-reliability-lab"
-version = "0.4.0"
+version = "0.5.0"
 description = "Agent evaluation and benchmarking, failure analysis, experimental design and applied LLM experimentation for tool-using agents in an enterprise accounts-payable workflow: assertions, judges, GroundEval-style verifiers, stepwise and progress diagnostics, counterfactual replay, a diagnostic knowledge graph and a production evaluation loop"
 requires-python = ">=3.10"
 dependencies = []

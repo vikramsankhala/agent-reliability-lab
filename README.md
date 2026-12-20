@@ -12,7 +12,7 @@ and when it fails, how badly?*
 ```bash
 git clone https://github.com/vikramsankhala/agent-reliability-lab.git && cd agent-reliability-lab
 pip install pytest
-python -m pytest -q                       # 78 tests, offline
+python -m pytest -q                       # 91 tests, offline
 python -m arlab.runner --agent reference --trials 4
 python -m arlab.meta_eval                 # does the evaluation catch known faults?
 python -m arlab.experiment --trials 8     # does a tool-layer guard help? (paired, permutation test)
@@ -38,6 +38,13 @@ python -m arlab.gates                     # three gates, binary promotion, quara
 python -m arlab.certify                   # certification at retrieval: verify, filter, refuse, fail closed
 python -m arlab.drift                     # PSI and KS drift, point-in-time joins, training-serving skew
 python -m arlab.readiness                 # readiness rubric (min across categories), maturity level, shadow and canary
+# v0.5: the harness around the model (docs/harness-map.md)
+python -m arlab.harness                   # one simulated model, a bare loop vs a full harness
+python -m arlab.actions                   # action layer: retries, idempotency keys, validation, permissions
+python -m arlab.context                   # context engineering: windows, clearing, compaction from harness state
+python -m arlab.control                   # budgets, loop detection, a finish verifier, sub-agents
+python -m arlab.trace                     # traces, record and replay of model calls under harness changes
+python -m arlab.evalharness               # evaluation-harness isolation bugs, sensitivity, determinism, harness cards
 ```
 
 ## Four practices, one workflow
@@ -52,7 +59,8 @@ python -m arlab.readiness                 # readiness rubric (min across categor
 Details, with the code, lab and finding for each practice: [docs/skills-map.md](docs/skills-map.md).
 Every chapter of the presentation *Evaluating the Future of AI Agents: From Benchmarks to
 Production*, mapped to the module, command and finding that demonstrates it:
-[docs/deck-map.md](docs/deck-map.md).
+[docs/deck-map.md](docs/deck-map.md). The agent harness (loop, action layer, context, control,
+traces and the evaluation harness), chapter by chapter: [docs/harness-map.md](docs/harness-map.md).
 
 Live run with Claude (needs `pip install anthropic` and `ant auth login` or `ANTHROPIC_API_KEY`):
 
@@ -65,12 +73,10 @@ python -m arlab.sweep --agents claude:claude-opus-5-5:low,claude:claude-opus-5-5
     --guards none,all --trials 4 --split dev      # model x effort x guard, Holm-adjusted, Pareto front
 ```
 
-**Start with [LABS.md](LABS.md):** twenty hands-on labs (baseline, failure analysis, prompt
-optimisation, tool-layer guards, guard recovery with a real model, evaluating the evaluation,
-cost/effort/model choice, root-cause attribution, an optimisation loop with a held-out test set,
-sweeps and ablations, benchmark health, experimental design, and eight labs on assertions, stepwise
-and progress evaluation, counterfactual replay, deterministic verification tracks, a diagnostic
-knowledge graph, judge calibration and the production loop) and a capstone on your own workflow.
+**Start with [LABS.md](LABS.md):** thirty-two hands-on labs, from a baseline and failure analysis
+through prompt optimisation, guards, evaluating the evaluation, attribution, sweeps and
+experimental design, eight labs on the evaluation methods of the first deck, six on the data
+platform under the agent and six on the harness around it, plus a capstone on your own workflow.
 
 ## What is in it
 
@@ -104,12 +110,24 @@ knowledge graph, judge calibration and the production loop) and a capstone on yo
 | Certification | `arlab/certify.py` | Signed certificates, a retrieval gateway that verifies, filters PII and logs, a fail-closed agent, deterministic consumption. |
 | Drift and skew | `arlab/drift.py` | PSI and KS on amounts, point-in-time correct joins vs leaky ones, request replay for training-serving skew. |
 | Readiness and rollout | `arlab/readiness.py` | ML Test Score style rubric checked by running code, maturity level, shadow and canary with automatic rollback. |
+| Harness core | `arlab/harness.py` | A simulated model that sees only what it is sent, a pluggable agent loop, a Claude adapter, long-batch tasks, scoring with double-execution checks. |
+| Action layer | `arlab/actions.py` | A flaky tool world (transient errors, lost acknowledgements); schema validation, permissions with a person in the loop, retries with backoff, idempotency keys. |
+| Context engineering | `arlab/context.py` | Full history, sliding windows, clearing old tool results, compaction from harness state or a lossy summary. |
+| Control | `arlab/control.py` | Token and turn budgets, loop detection, a finish verifier that checks the ledger, an orchestrator with one worker per invoice. |
+| Traces and replay | `arlab/trace.py` | Span-style traces and trace metrics; record a model's responses, replay them under a changed harness, name the first divergence. |
+| Evaluation harness | `arlab/evalharness.py` | Isolation bugs (shared world, response cache), sensitivity of one model to five harnesses, determinism, harness cards. |
 
 Design choices and their reasons: [docs/benchmark-design.md](docs/benchmark-design.md).
 Results and what they mean: [FINDINGS.md](FINDINGS.md).
 
 ## Status and honesty notes
 
+* Version 0.5 adds the agent harness (docs/harness-map.md). The harness experiments drive a
+  simulated model whose weaknesses (context rot, self-retries, loops, early finishing, sloppy
+  arguments, obeying invoice notes) are assumptions chosen to exercise each mechanism, not
+  measurements of a real model. `ClaudeModel` puts a real model behind the same interface but
+  has not been run here. Token counts are estimates (four characters per token) and dollar
+  figures are illustrative.
 * Version 0.4 adds the data platform under the agent (docs/deck-map-data.md). The ERP feed and
   its faults are simulated, and the deck's tools (Airflow, Great Expectations, a catalog, an MCP
   server, table formats with time travel) are modelled by small pure-Python stand-ins. The

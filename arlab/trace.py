@@ -7,7 +7,7 @@
 * RecordingModel saves every request and response to a cassette. ReplayModel answers from the
   cassette, so a harness change can be regression-tested without calling a model, and it
   reports the first turn at which the harness sent the model something different. Replay is
-  how you know whether a harness change touched what the model saw (replay.py, Chapter 10,
+  how you know whether a harness change touched what the model saw (replay.py, Chapter 12,
   replayed an agent's trajectory; this replays the model under a new harness).
 
     python -m arlab.trace              # a trace timeline, trace metrics, and replay of three harness changes

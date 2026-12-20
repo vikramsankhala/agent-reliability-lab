@@ -3,7 +3,7 @@
 The model only proposes a call. The harness decides whether the call is well formed
 (validation), whether it is allowed (permissions, with a person in the loop for some calls),
 how a transient failure is handled (retries with backoff) and whether a repeated write can
-move money twice (idempotency keys). guard.py (Chapter 9) was the first piece of this layer:
+move money twice (idempotency keys). guard.py (Chapter 13) was the first piece of this layer:
 business rules checked at the tool boundary. This module adds the mechanical parts.
 
 ``FlakyEnv`` makes the tools behave like real services: some calls fail with a transient

@@ -27,7 +27,7 @@ Where earlier modules were already harness code:
 | Earlier module | The harness part it was |
 |---|---|
 | `agents.ClaudeAgent` | a minimal manual tool-use loop (Chapter 1); `harness.Harness` generalises it |
-| `guard.py` | business-rule checks at the tool boundary, part of the action layer (Chapter 9) |
+| `guard.py` | business-rule checks at the tool boundary, part of the action layer (Chapter 13) |
 | `runner.py` | the evaluation harness: one fresh world per episode (`APEnv.from_world` deep-copies) |
-| `replay.py` | counterfactual replay of a trajectory (Chapter 10); `trace.py` replays the model instead |
+| `replay.py` | counterfactual replay of a trajectory (Chapter 12); `trace.py` replays the model instead |
 | `certify.py` | fail-closed retrieval, a permission layer for reads (Chapter 21) |

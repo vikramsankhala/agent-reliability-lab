@@ -408,8 +408,10 @@ tools (3% transient errors, 3% of payments time out after the money moved):
 | + action layer + controls | 0.987 | 0.974 | 0.013 | 0.0959 |
 | full | 0.987 | 0.974 | 0.013 | 0.0953 |
 
-The action layer removes most critical errors; the controls remove loops, which is where the cost
-went (a stuck episode runs until the context overflows). A score is a property of a model and a
+The action layer removes most critical errors. Its retries also hide the transient 503s that, in the
+bare loop, happened to break the stuck model's loops (it gave up and held the invoice, correctly
+by accident), so 12 episodes now run until the context overflows and cost per success triples.
+The controls end those loops on purpose: fixing one failure exposed one it had been masking. A score is a property of a model and a
 harness together, so comparisons must hold the harness fixed and say which one it was.
 
 ## 25. Only an idempotency key makes a retried write safe

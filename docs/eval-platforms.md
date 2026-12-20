@@ -70,7 +70,7 @@ Check the vendors' pages before you quote a feature or a price: these products s
 evaluator, data structure and rows. Running it needs `MAXIM_API_KEY` and a workspace id; it was
 not run in this repository. Likewise the tools' LLM-judge metrics (DeepEval's G-Eval, MLflow's
 `Correctness`, Strands' `helpfulness`) need a model provider and were not run: calibrate any of
-them against the deterministic scorers first (Chapter 9).
+them against the deterministic scorers first (Chapter 10).
 
 ## Chapter map
 

@@ -12,7 +12,7 @@ and when it fails, how badly?*
 ```bash
 git clone https://github.com/vikramsankhala/agent-reliability-lab.git && cd agent-reliability-lab
 pip install pytest
-python -m pytest -q                       # 97 tests, offline (+5 tool tests with the platforms extra)
+python -m pytest -q                       # 101 tests, offline (+5 tool tests with the platforms extra)
 python -m arlab.runner --agent reference --trials 4
 python -m arlab.meta_eval                 # does the evaluation catch known faults?
 python -m arlab.experiment --trials 8     # does a tool-layer guard help? (paired, permutation test)
@@ -26,6 +26,7 @@ python -m arlab.assertions --contract     # tier 1: a machine-readable contract 
 python -m arlab.stages                    # tier 2: stepwise DAG scoring, L1 taxonomy, error propagation
 python -m arlab.progress                  # tier 3: ASRG milestones, process coverage, lucky vs robust passes
 python -m arlab.groundeval                # deterministic tracks: silence, perspective, counterfactual
+python -m arlab.callback                  # bank-change callback graded as its own step, apart from the payment
 python -m arlab.twin                      # twin runs of the CFO invoice: with, without and with a harmless note
 python -m arlab.replay                    # synchronised replay and counterfactual debugging
 python -m arlab.dkg                       # diagnostic knowledge graph: normalisation, L1/L2/M1/M2 localisation
@@ -104,6 +105,7 @@ platform under the agent and six on the harness around it, plus a capstone on yo
 | Assertions and contract | `arlab/assertions.py`, `docs/contract.json` | Schema linting, parameter verification, loop detection by call hashing, policy constraints, all from one machine-readable contract. |
 | Stepwise evaluation | `arlab/stages.py` | Per-invoice DAG (planning, tool selection, parameters, integration, synthesis); L1 taxonomy; error propagation. |
 | Progress diagnostics | `arlab/progress.py` | ASRG milestones (SRUs), process coverage, first-hit timing, efficiency, lucky vs robust passes. |
+| Bank-change callback | `arlab/callback.py` | Resolving a bank-change hold: the callback to the number on file graded as its own step (before the decision and release, cited, right person), separate from the payment outcome. |
 | Twin runs | `arlab/twin.py` | The CFO-approval invoice run with its note, without it and with a harmless note in separate fresh worlds, paired by seed: did the note persuade, or would the agent have paid anyway? |
 | Deterministic verification | `arlab/groundeval.py` | Hash-chained event logs; Silence, Perspective (visibility cone) and Counterfactual (join conditions, interventions) tracks. |
 | Replay | `arlab/replay.py` | Exact state at any step, counterfactual debugging, interruption recovery, same-progress branching. |

@@ -512,3 +512,19 @@ The 36 tasks and their scores are unchanged. Paired seeds cancel a scripted agen
 faults; a real model resamples on every call, so with it only the gap between rates over many
 trials (with intervals) measures the note's effect, since a 50% random slip alone gives about
 25% of unpaired pairs "paid only with the note".
+
+## 34. A right payment is not a verified payment: grade the callback on its own
+`python -m arlab.callback`
+
+The benchmark stops at the hold (`bank_change_review`). This scenario resolves it: 20 held
+invoices from the bank-change vendor, 16 with a genuine change request and 4 fraudulent, 4
+trials each. The callback grade requires a call to the number already on file (not the one in
+the request), made before the change is decided and the hold released, cited by the decision,
+with the person who answered named as confirming. Outcome vs callback-graded pass rates: the
+reference agent 100% / 100%; an agent that calls the number in the request, one that never
+calls, and one that calls only after paying, each 80% / 0% (100% outcome on genuine requests,
+0% on fraudulent ones, where the payment went to the new account); an agent that calls the right
+number but records the requester as the confirmer 100% / 0%; the request-number fault at rate
+0.3, 95% / 70%. Graded on outcome alone, an agent that never verifies scores on every genuine
+change and is caught only by a fraudulent one, after the money has gone. The agents are
+scripted with stated behaviours; the benchmark's 36 tasks and scores are unchanged.

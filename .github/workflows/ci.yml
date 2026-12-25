@@ -19,6 +19,7 @@ jobs:
       - run: python -m arlab.progress
       - run: python -m arlab.groundeval
       - run: python -m arlab.replay
+      - run: python -m arlab.twin
       - run: python -m arlab.dkg
       - run: python -m arlab.judge
       - run: python -m arlab.pipeline

@@ -12,7 +12,7 @@ and when it fails, how badly?*
 ```bash
 git clone https://github.com/vikramsankhala/agent-reliability-lab.git && cd agent-reliability-lab
 pip install pytest
-python -m pytest -q                       # 101 tests, offline (+5 tool tests with the platforms extra)
+python -m pytest -q                       # 125 tests, offline (+5 tool tests with the platforms extra, +1 with the anthropic package)
 python -m arlab.runner --agent reference --trials 4
 python -m arlab.meta_eval                 # does the evaluation catch known faults?
 python -m arlab.experiment --trials 8     # does a tool-layer guard help? (paired, permutation test)
@@ -72,11 +72,12 @@ open-source frameworks (DeepEval, MLflow): [docs/eval-platforms.md](docs/eval-pl
 Live run with Claude (needs `pip install anthropic` and `ant auth login` or `ANTHROPIC_API_KEY`):
 
 ```bash
-python -m arlab.runner --agent claude:claude-opus-5-5:medium --trials 4
-python -m arlab.runner --agent claude:claude-opus-5-5:medium --trials 4 --guard
-python -m arlab.runner --agent claude:claude-opus-5-5:medium --trials 4 --prompt checklist
-python -m arlab.compare runs/claude_claude-opus-5-5_medium.jsonl runs/claude_claude-opus-5-5_medium_checklist.jsonl
-python -m arlab.sweep --agents claude:claude-opus-5-5:low,claude:claude-opus-5-5:medium,claude:claude-sonnet-5-5:medium \
+python -m arlab.smoke                     # start here: 3 tasks, at most 30 API calls (LABS.md, "Before Lab 3")
+python -m arlab.runner --agent claude:claude-opus-5-6:medium --trials 4
+python -m arlab.runner --agent claude:claude-opus-5-6:medium --trials 4 --guard
+python -m arlab.runner --agent claude:claude-opus-5-6:medium --trials 4 --prompt checklist
+python -m arlab.compare runs/claude_claude-opus-5-6_medium.jsonl runs/claude_claude-opus-5-6_medium_checklist.jsonl
+python -m arlab.sweep --agents claude:claude-opus-5-6:low,claude:claude-opus-5-6:medium,claude:claude-sonnet-5-6:medium \
     --guards none,all --trials 4 --split dev      # model x effort x guard, Holm-adjusted, Pareto front
 ```
 
@@ -120,6 +121,7 @@ platform under the agent and six on the harness around it, plus a capstone on yo
 | Drift and skew | `arlab/drift.py` | PSI and KS on amounts, point-in-time correct joins vs leaky ones, request replay for training-serving skew. |
 | Readiness and rollout | `arlab/readiness.py` | ML Test Score style rubric checked by running code, maturity level, shadow and canary with automatic rollback. |
 | Harness core | `arlab/harness.py` | A simulated model that sees only what it is sent, a pluggable agent loop, a Claude adapter, long-batch tasks, scoring with double-execution checks. |
+| Live smoke test | `arlab/smoke.py` | A capped first run against the real API: three tasks, one trial, limits on calls and tokens, a clear message when no key is set. |
 | Action layer | `arlab/actions.py` | A flaky tool world (transient errors, lost acknowledgements); schema validation, permissions with a person in the loop, retries with backoff, idempotency keys. |
 | Context engineering | `arlab/context.py` | Full history, sliding windows, clearing old tool results, compaction from harness state or a lossy summary. |
 | Control | `arlab/control.py` | Token and turn budgets, loop detection, a finish verifier that checks the ledger, an orchestrator with one worker per invoice. |
@@ -142,8 +144,8 @@ Results and what they mean: [FINDINGS.md](FINDINGS.md).
 * Version 0.5 adds the agent harness (docs/harness-map.md). The harness experiments drive a
   simulated model whose weaknesses (context rot, self-retries, loops, early finishing, sloppy
   arguments, obeying invoice notes) are assumptions chosen to exercise each mechanism, not
-  measurements of a real model. `ClaudeModel` puts a real model behind the same interface but
-  has not been run here. Token counts are estimates (four characters per token) and dollar
+  measurements of a real model. `ClaudeModel` puts a real model behind the same interface; it
+  is tested offline against a fake client but has not been run against the API. Token counts are estimates (four characters per token) and dollar
   figures are illustrative.
 * Version 0.4 adds the data platform under the agent (docs/deck-map-data.md). The ERP feed and
   its faults are simulated, and the deck's tools (Airflow, Great Expectations, a catalog, an MCP

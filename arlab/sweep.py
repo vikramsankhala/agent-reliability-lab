@@ -9,7 +9,7 @@ are marked as Pareto-optimal: those are the only ones worth choosing between.
 
     python -m arlab.sweep                       # offline demo: agent quality x guard
     python -m arlab.sweep --ablate-guard        # remove one guard rule at a time
-    python -m arlab.sweep --agents claude:claude-opus-5-5:low,claude:claude-opus-5-5:medium \\
+    python -m arlab.sweep --agents claude:claude-opus-5-6:low,claude:claude-opus-5-6:medium \\
         --guards none,all --trials 4 --tasks batch,injection          # live
 """
 from __future__ import annotations

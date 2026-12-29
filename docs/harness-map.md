@@ -10,8 +10,8 @@ invoice. Each harness mechanism is then tested against the failure it exists to 
 
 Those weaknesses are assumptions about LLM agents, chosen to be plausible, not measurements of
 any model. The numbers below describe this lab. `ClaudeModel` puts a real model behind the same
-interface; it was not run here (no API key in this repository's sessions), and Lab 27 is how
-you run it yourself.
+interface; it is tested against a fake client but was not run here (no API key in this repository's
+sessions). `python -m arlab.smoke` is the first live run, and Lab 27 goes on from there.
 
 | Textbook chapter | Lab module (functions) | Command | What it shows here |
 |---|---|---|---|

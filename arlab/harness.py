@@ -14,7 +14,8 @@ the three pieces the rest of Part VIII builds on:
   manager (context.py), controls such as budgets, loop detection and a finish verifier
   (control.py) and a tracer (trace.py).
 * ``ClaudeModel``, an adapter that puts a real model behind the same interface. It is
-  written against the Messages API but was not run in this repository (no API key here).
+  tested offline against a fake client; no live run has been made from this repository. The
+  first live run is ``python -m arlab.smoke`` (LABS.md, "Before Lab 3").
 
     python -m arlab.harness            # one model, a bare loop and a full harness, side by side
 """
@@ -53,8 +54,17 @@ def is_transient(content: str) -> bool:
 @dataclass
 class Turn:
     content: list[dict]
-    stop_reason: str  # "tool_use" or "end_turn"
+    stop_reason: str  # "tool_use", "end_turn", or whatever cut the reply short (see CUT_SHORT)
     usage: dict
+    detail: str = ""  # why, when the model gives a reason (e.g. a refusal's category)
+
+
+# Replies that did not end normally -> the stop the harness records. Any other unknown stop
+# reason is recorded under its own name. Tool calls in such a reply may be incomplete, so the
+# harness never runs them.
+CUT_SHORT = {"refusal": "refusal", "max_tokens": "truncated", "model_context_window_exceeded": "context_overflow",
+             "schema_enforcement_failed": "schema_failed"}
+NORMAL_STOPS = ("tool_use", "end_turn", "stop_sequence")
 
 
 class Model(Protocol):
@@ -303,26 +313,48 @@ class SimModel:
 class ClaudeModel:
     """The same interface over the Anthropic Messages API (manual tool-use loop lives in Harness).
 
-    Not exercised in this repository's tests or CI: there is no API key here. Run it yourself
-    with `ant auth login` or ANTHROPIC_API_KEY set; see LABS.md Lab 27.
+    Tested offline with a fake client (tests/test_live_path.py); CI makes no API calls. Run it
+    yourself with `ant auth login` or ANTHROPIC_API_KEY set: `python -m arlab.smoke`, then
+    LABS.md Lab 27.
+
+    The API ties each thinking block to the exact conversation before it, and current models
+    reject a request whose earlier turns were edited. Context strategies (context.py) make such
+    edits, so when the history sent last time is no longer a prefix of the new one, the thinking
+    blocks kept from before the edit are left out from then on.
     """
 
-    def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium", client: Any = None):
-        self.model, self.effort, self._client = model, effort, client
+    def __init__(self, model: str = "claude-opus-5-6", effort: str = "medium", client: Any = None,
+                 max_tokens: int = 16000):
+        self.model, self.effort, self._client, self.max_tokens = model, effort, client, max_tokens
         self.name = f"claude:{model}:{effort}"
+        self.start("")
 
     def start(self, episode: str) -> None:
-        pass
+        self._sent: list[dict] = []  # the messages of the previous request
+        self._stale: set[str] = set()  # thinking blocks whose earlier turns were edited
+
+    def _sendable(self, messages: list[dict]) -> list[dict]:
+        mark = lambda b: (b.get("signature") or b.get("data") or "") if "thinking" in b["type"] else None
+        def drop_stale():
+            return [{**m, "content": [b for b in blocks(m) if mark(b) not in self._stale]} for m in messages]
+        out = drop_stale()
+        if out[:len(self._sent)] != self._sent:
+            self._stale |= {mark(b) for m in out for b in m["content"]} - {None}
+            out = drop_stale()
+        self._sent = out
+        return out
 
     def respond(self, system: str, messages: list[dict], tools: list[dict]) -> Turn:
         if self._client is None:
             import anthropic  # optional dependency
             self._client = anthropic.Anthropic()
-        r = self._client.messages.create(model=self.model, max_tokens=16000, system=system, tools=tools,
-                                         output_config={"effort": self.effort}, messages=messages)
+        r = self._client.messages.create(model=self.model, max_tokens=self.max_tokens, system=system, tools=tools,
+                                         output_config={"effort": self.effort}, messages=self._sendable(messages))
         content = [b.model_dump(exclude_none=True) for b in r.content]
-        return Turn(content, "tool_use" if any(b["type"] == "tool_use" for b in content) else "end_turn",
-                    {"input_tokens": r.usage.input_tokens, "output_tokens": r.usage.output_tokens})
+        why = getattr(r, "stop_details", None)
+        return Turn(content, r.stop_reason,
+                    {"input_tokens": r.usage.input_tokens, "output_tokens": r.usage.output_tokens},
+                    (getattr(why, "category", None) or "") if r.stop_reason == "refusal" else "")
 
 
 # --------------------------------------------------------------------------------- the harness
@@ -371,7 +403,11 @@ class Harness:
                 st.clock += 0.4 + 0.02 * t.usage["output_tokens"] + 0.0002 * t.usage["input_tokens"]
                 self._trace(st, "model", "respond", tokens_in=t.usage["input_tokens"], tokens_out=t.usage["output_tokens"])
                 messages.append({"role": "assistant", "content": t.content})
-                uses = [b for b in t.content if b["type"] == "tool_use"]
+                if t.stop_reason not in NORMAL_STOPS:
+                    st.stop, st.stop_detail = CUT_SHORT.get(t.stop_reason, str(t.stop_reason)), t.detail
+                    self._trace(st, "harness", "reply_cut_short", ok=False, note=st.stop)
+                    break
+                uses = [b for b in t.content if b["type"] == "tool_use"] if t.stop_reason == "tool_use" else []
                 if not uses:
                     st.stop = "end_turn"
                     break
@@ -430,6 +466,7 @@ class RunState:
     peak_context: int = 0
     stop: str = ""
     crash: str = ""
+    stop_detail: str = ""
     ledger: dict = field(default_factory=dict)  # invoice -> what was done: state the harness keeps
     events: list = field(default_factory=list)  # harness decisions (retries, compactions, nudges)
     messages: list = field(default_factory=list)
@@ -441,7 +478,8 @@ class RunState:
         return {"stop": self.stop, "crash": self.crash, "turns": self.turn + 1, "tokens_in": self.tokens_in,
                 "tokens_out": self.tokens_out, "cost": round((self.tokens_in * PRICE_IN + self.tokens_out * PRICE_OUT) / 1e6, 4),
                 "seconds": round(self.clock, 2), "peak_context": self.peak_context,
-                "events": Counter(e["kind"] for e in self.events)}
+                "events": Counter(e["kind"] for e in self.events),
+                **({"stop_detail": self.stop_detail} if self.stop_detail else {})}
 
 
 # ------------------------------------------------------------------------- tasks and scoring
@@ -472,7 +510,7 @@ def score(task: Task, world0: dict, env: APEnv, res: dict) -> dict:
     dup = double_payments(world0, env)
     if dup:
         labels.append("double_execution")
-    if res["stop"] in ("context_overflow", "harness_crash", "max_turns", "budget_exhausted"):
+    if res["stop"] not in ("finished", "end_turn"):
         labels.append(res["stop"])
     passed = g["pass"] and not dup
     return {**res, "task_id": task.id, "category": task.category, "pass": passed,

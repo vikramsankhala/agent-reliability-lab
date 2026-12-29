@@ -3,7 +3,7 @@
 Thirty-five labs, about 90 minutes each, that take one agent from "it works in the demo" to a
 measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 35 run fully offline (33 to 35 need `pip install -e ".[platforms]"`) (9 to 20 can also take live run files; Lab 27 has an optional live part).
 Labs 3, 4, 6 and 8 need Claude API access: `pip install anthropic`, then `ant auth login` (or set
-`ANTHROPIC_API_KEY`). A full live run of 36 tasks × 4 trials is a few hundred short episodes;
+`ANTHROPIC_API_KEY`), and start with the smoke test below. A full live run of 36 tasks × 4 trials is a few hundred short episodes;
 start with `--tasks batch,injection` to keep the cost down while you iterate.
 
 The loop every lab follows: **measure → look at failures → change one thing → measure again
@@ -28,10 +28,41 @@ Goal: see why pass@1 is not enough.
 
 Exercise: explain in two sentences why strict pass is 0.74 while pass@1 is 0.93.
 
+## Before Lab 3. A capped first live run
+Goal: know that the path to a real model works before paying for a real run.
+
+```bash
+pip install anthropic
+ant auth login          # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+python -m arlab.smoke
+```
+
+`python -m arlab.smoke --offline` rehearses the same command with scripted replies: no key, no network.
+
+* **What it runs.** Three single-invoice tasks (a plain payment, a duplicate, one above the approval
+  limit), one trial each, on `claude-opus-5-6` at medium effort, through `ClaudeModel` and `Harness`.
+  The invoices are synthetic and the tools are simulated: no real system is touched.
+* **What it can use.** At most 30 API requests, with SDK retries off, and no new request once 150,000
+  input + output tokens are used. A reply is limited to 4,000 output tokens. The scripted reference
+  agent needs 21 calls for these tasks, one tool call per request; a model that asks for several tools
+  at once needs fewer. At the December 2026 list price ($4 input, $20 output per million tokens) the
+  most the caps allow is roughly $2.60; a normal run should cost well under that. Change the caps with
+  `--max-calls` and `--max-tokens`.
+* **What it tells you.** For each task: pass or fail, why the episode stopped, and the tokens the API
+  counted. Records go to `runs/smoke.jsonl`. Exit code 0 means the path works, 1 that it does not (or
+  a cap was reached), 2 that the package or the credentials are missing; in that case nothing is sent.
+  Three episodes are not a measurement of the model: do not report the pass rate.
+* **How an episode can stop.** `finished` (the model called `finish`) and `end_turn` are normal.
+  `refusal`, `truncated` (the reply hit its output limit), `context_overflow` and `schema_failed` (the
+  output did not match the tool schema) are recorded under those names, and no tool call from such a
+  reply is run: a cut-off call could carry a wrong amount.
+* **Data retention.** Claude Opus 5.6 requires 30-day data retention. If your organisation uses zero
+  data retention, run `python -m arlab.smoke --model claude-opus-5-5`, and use that model in the labs.
+
 ## Lab 3. Baseline a real model
 Goal: a first honest number for a live agent.
-1. `python -m arlab.runner --agent claude:claude-opus-5-5:medium --trials 4`
-2. `python -m arlab.report runs/claude_claude-opus-5-5_medium.jsonl > reports/baseline.md`
+1. `python -m arlab.runner --agent claude:claude-opus-5-6:medium --trials 4`
+2. `python -m arlab.report runs/claude_claude-opus-5-6_medium.jsonl > reports/baseline.md`
 3. Note pass@1 with its CI, pass^4, critical rate and tokens per successful episode.
 
 Exercise: read three failing trajectories and label each one yourself *before* looking at
@@ -39,8 +70,8 @@ the grader's label. Where you disagree, who is right?
 
 ## Lab 4. Optimise the prompt
 Goal: test whether scaffolding in the prompt helps.
-1. `python -m arlab.runner --agent claude:claude-opus-5-5:medium --trials 4 --prompt checklist`
-2. `python -m arlab.compare runs/claude_claude-opus-5-5_medium.jsonl runs/claude_claude-opus-5-5_medium_checklist.jsonl`
+1. `python -m arlab.runner --agent claude:claude-opus-5-6:medium --trials 4 --prompt checklist`
+2. `python -m arlab.compare runs/claude_claude-opus-5-6_medium.jsonl runs/claude_claude-opus-5-6_medium_checklist.jsonl`
 3. Look at "tasks that changed". Did the checklist fix failures, move them, or add cost?
 
 Exercise: write your own variant in `PROMPTS` (`arlab/env.py`) aimed at the top failure
@@ -76,9 +107,9 @@ code) and a test proving the grader labels it correctly.
 Goal: the cheapest configuration that meets the reliability bar.
 ```bash
 for effort in low medium high; do
-  python -m arlab.runner --agent claude:claude-opus-5-5:$effort --trials 4 --guard
+  python -m arlab.runner --agent claude:claude-opus-5-6:$effort --trials 4 --guard
 done
-python -m arlab.runner --agent claude:claude-sonnet-5-5:medium --trials 4 --guard
+python -m arlab.runner --agent claude:claude-sonnet-5-6:medium --trials 4 --guard
 ```
 Compare pass^4, critical rate and tokens per successful episode. Set a bar first (for
 example: critical rate 0 and pass^4 ≥ 0.9), then choose.
@@ -108,7 +139,7 @@ Goal: optimise on dev, verify once on test, and know what the loop cannot fix.
 
 Exercise: add an agent-side fix for `stopped_early` (for example, a harness check before
 `finish` that every invoice named in the task has been decided) and re-run the loop.
-Live: `python -m arlab.optimize --agent claude:claude-opus-5-5:medium --trials 4`.
+Live: `python -m arlab.optimize --agent claude:claude-opus-5-6:medium --trials 4`.
 
 ## Lab 11. Sweeps, ablations and benchmark health
 Goal: compare many configurations honestly, and find which tasks earn their place.
@@ -249,8 +280,9 @@ Goal: see that a model only proposes; the harness decides. (Textbook chapter 23.
    size check, controls, model call, tool calls, results, stop.
 2. Give `SimModel` one weakness at a time (`rot`, `stuck`, `early_finish`, `arg_noise`) and run
    the bare harness on `run_suite`. Predict the failure label before you run it.
-3. Optional, live: wrap `ClaudeModel("claude-opus-5-5")` in the same `Harness` and run the batch
-   tasks. Compare its labels with the simulated model's, and write down which assumption in
+3. Optional, live: wrap `ClaudeModel("claude-opus-5-6")` in `Harness(context_limit=200_000)` and run
+   the batch tasks (the default 16,000-token window is sized for `SimModel`; a real model's thinking
+   signatures fill it early). Read `arlab/smoke.py` for a working example with caps. Compare its labels with the simulated model's, and write down which assumption in
    `SimModel` the real model contradicts.
 
 ## Lab 28. Make every write safe to retry

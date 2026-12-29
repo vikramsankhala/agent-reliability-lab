@@ -38,6 +38,7 @@ jobs:
       - run: python -m arlab.control
       - run: python -m arlab.trace
       - run: python -m arlab.evalharness
+      - run: python -m arlab.smoke --offline  # scripted replies: no key, no API call
   platforms:
     runs-on: ubuntu-latest
     env:

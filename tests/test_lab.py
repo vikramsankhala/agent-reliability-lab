@@ -112,7 +112,7 @@ def test_prompt_variants_and_compare():
     from arlab.agents import make_agent
     from arlab.compare import compare
     from arlab.env import POLICY, PROMPTS
-    a = make_agent("claude:claude-opus-5-5:low", "checklist")
+    a = make_agent("claude:claude-opus-5-6:low", "checklist")
     assert a.system == PROMPTS["checklist"] != POLICY and "prompt=checklist" in a.name
     base = run(ReferenceAgent(), trials=1)
     faulty = run(FaultyAgent("approval_bypass", 1.0), trials=1)

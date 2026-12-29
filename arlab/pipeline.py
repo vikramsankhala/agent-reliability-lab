@@ -14,8 +14,8 @@ where nothing cheaper can decide.
 `taxonomy_table` is the failure taxonomy by grader type: for each failure label, which stage
 first catches it, and where in the trajectory the first flagged call sits (early/middle/late).
 
-Judge cost uses a token estimate (characters / 4) at claude-sonnet-5-5 list prices
-($2 input, $10 output per million tokens, cached 2026-11). Check current prices before quoting.
+Judge cost uses a token estimate (characters / 4) at claude-sonnet-5-6 list prices
+($2 input, $10 output per million tokens, checked 2026-12). Check current prices before quoting.
 
     python -m arlab.pipeline
 """

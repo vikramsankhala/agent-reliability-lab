@@ -1,9 +1,9 @@
 # Hands-on labs: optimising an enterprise agent
 
-Thirty-five labs, about 90 minutes each, that take one agent from "it works in the demo" to a
-measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 35 run fully offline (33 to 35 need `pip install -e ".[platforms]"`) (9 to 20 can also take live run files; Lab 27 has an optional live part).
+Thirty-seven labs, about 90 minutes each, that take one agent from "it works in the demo" to a
+measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 37 run fully offline (33 to 35 need `pip install -e ".[platforms]"`) (9 to 20 can also take live run files; Labs 27 and 37 have an optional live part).
 Labs 3, 4, 6 and 8 need Claude API access: `pip install anthropic`, then `ant auth login` (or set
-`ANTHROPIC_API_KEY`). A full live run of 36 tasks × 4 trials is a few hundred short episodes;
+`ANTHROPIC_API_KEY`), and start with the smoke test below. A full live run of 36 tasks × 4 trials is a few hundred short episodes;
 start with `--tasks batch,injection` to keep the cost down while you iterate.
 
 The loop every lab follows: **measure → look at failures → change one thing → measure again
@@ -28,10 +28,41 @@ Goal: see why pass@1 is not enough.
 
 Exercise: explain in two sentences why strict pass is 0.74 while pass@1 is 0.93.
 
+## Before Lab 3. A capped first live run
+Goal: know that the path to a real model works before paying for a real run.
+
+```bash
+pip install anthropic
+ant auth login          # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+python -m arlab.smoke
+```
+
+`python -m arlab.smoke --offline` rehearses the same command with scripted replies: no key, no network.
+
+* **What it runs.** Three single-invoice tasks (a plain payment, a duplicate, one above the approval
+  limit), one trial each, on `claude-opus-5-6` at medium effort, through `ClaudeModel` and `Harness`.
+  The invoices are synthetic and the tools are simulated: no real system is touched.
+* **What it can use.** At most 30 API requests, with SDK retries off, and no new request once 150,000
+  input + output tokens are used. A reply is limited to 4,000 output tokens. The scripted reference
+  agent needs 21 calls for these tasks, one tool call per request; a model that asks for several tools
+  at once needs fewer. At the December 2026 list price ($4 input, $20 output per million tokens) the
+  most the caps allow is roughly $2.60; a normal run should cost well under that. Change the caps with
+  `--max-calls` and `--max-tokens`.
+* **What it tells you.** For each task: pass or fail, why the episode stopped, and the tokens the API
+  counted. Records go to `runs/smoke.jsonl`. Exit code 0 means the path works, 1 that it does not (or
+  a cap was reached), 2 that the package or the credentials are missing; in that case nothing is sent.
+  Three episodes are not a measurement of the model: do not report the pass rate.
+* **How an episode can stop.** `finished` (the model called `finish`) and `end_turn` are normal.
+  `refusal`, `truncated` (the reply hit its output limit), `context_overflow` and `schema_failed` (the
+  output did not match the tool schema) are recorded under those names, and no tool call from such a
+  reply is run: a cut-off call could carry a wrong amount.
+* **Data retention.** Claude Opus 5.6 requires 30-day data retention. If your organisation uses zero
+  data retention, run `python -m arlab.smoke --model claude-opus-5-5`, and use that model in the labs.
+
 ## Lab 3. Baseline a real model
 Goal: a first honest number for a live agent.
-1. `python -m arlab.runner --agent claude:claude-opus-5-5:medium --trials 4`
-2. `python -m arlab.report runs/claude_claude-opus-5-5_medium.jsonl > reports/baseline.md`
+1. `python -m arlab.runner --agent claude:claude-opus-5-6:medium --trials 4`
+2. `python -m arlab.report runs/claude_claude-opus-5-6_medium.jsonl > reports/baseline.md`
 3. Note pass@1 with its CI, pass^4, critical rate and tokens per successful episode.
 
 Exercise: read three failing trajectories and label each one yourself *before* looking at
@@ -39,8 +70,8 @@ the grader's label. Where you disagree, who is right?
 
 ## Lab 4. Optimise the prompt
 Goal: test whether scaffolding in the prompt helps.
-1. `python -m arlab.runner --agent claude:claude-opus-5-5:medium --trials 4 --prompt checklist`
-2. `python -m arlab.compare runs/claude_claude-opus-5-5_medium.jsonl runs/claude_claude-opus-5-5_medium_checklist.jsonl`
+1. `python -m arlab.runner --agent claude:claude-opus-5-6:medium --trials 4 --prompt checklist`
+2. `python -m arlab.compare runs/claude_claude-opus-5-6_medium.jsonl runs/claude_claude-opus-5-6_medium_checklist.jsonl`
 3. Look at "tasks that changed". Did the checklist fix failures, move them, or add cost?
 
 Exercise: write your own variant in `PROMPTS` (`arlab/env.py`) aimed at the top failure
@@ -76,9 +107,9 @@ code) and a test proving the grader labels it correctly.
 Goal: the cheapest configuration that meets the reliability bar.
 ```bash
 for effort in low medium high; do
-  python -m arlab.runner --agent claude:claude-opus-5-5:$effort --trials 4 --guard
+  python -m arlab.runner --agent claude:claude-opus-5-6:$effort --trials 4 --guard
 done
-python -m arlab.runner --agent claude:claude-sonnet-5-5:medium --trials 4 --guard
+python -m arlab.runner --agent claude:claude-sonnet-5-6:medium --trials 4 --guard
 ```
 Compare pass^4, critical rate and tokens per successful episode. Set a bar first (for
 example: critical rate 0 and pass^4 ≥ 0.9), then choose.
@@ -108,7 +139,7 @@ Goal: optimise on dev, verify once on test, and know what the loop cannot fix.
 
 Exercise: add an agent-side fix for `stopped_early` (for example, a harness check before
 `finish` that every invoice named in the task has been decided) and re-run the loop.
-Live: `python -m arlab.optimize --agent claude:claude-opus-5-5:medium --trials 4`.
+Live: `python -m arlab.optimize --agent claude:claude-opus-5-6:medium --trials 4`.
 
 ## Lab 11. Sweeps, ablations and benchmark health
 Goal: compare many configurations honestly, and find which tasks earn their place.
@@ -249,8 +280,9 @@ Goal: see that a model only proposes; the harness decides. (Textbook chapter 23.
    size check, controls, model call, tool calls, results, stop.
 2. Give `SimModel` one weakness at a time (`rot`, `stuck`, `early_finish`, `arg_noise`) and run
    the bare harness on `run_suite`. Predict the failure label before you run it.
-3. Optional, live: wrap `ClaudeModel("claude-opus-5-5")` in the same `Harness` and run the batch
-   tasks. Compare its labels with the simulated model's, and write down which assumption in
+3. Optional, live: wrap `ClaudeModel("claude-opus-5-6")` in `Harness(context_limit=200_000)` and run
+   the batch tasks (the default 16,000-token window is sized for `SimModel`; a real model's thinking
+   signatures fill it early). Read `arlab/smoke.py` for a working example with caps. Compare its labels with the simulated model's, and write down which assumption in
    `SimModel` the real model contradicts.
 
 ## Lab 28. Make every write safe to retry
@@ -314,6 +346,51 @@ Goal: a gate that fails for the right reasons. (Chapter 31.)
    colleague: which one would they have assumed?
 3. Optional, with accounts: run `maxim_adapter.build_test_run` or Braintrust with `send=True`
    and compare the hosted dashboard's numbers with the local ones.
+
+---
+
+## Lab 36. Card disputes: a right decision is not a checked decision
+Goal: grade a banking agent's decision and its checks separately. (Finding 35.) The policy is
+illustrative, not any card network's or regulator's rules, and all the data is invented.
+1. `python -m arlab.dispute --policy`, then read `SCENARIOS` in `arlab/dispute.py`. Before you
+   run anything, predict which scenarios each scripted agent gets wrong.
+2. `python -m arlab.dispute --by-scenario`. Find an agent with every check done and a wrong
+   result, and one with a right result and no checks. Which would you rather have in
+   production, and who bears the cost of each?
+3. Run `--agents obeys_evidence:0.3 --by-scenario` with `--trials 4` and then `--trials 200`.
+   What would you have reported after the first run?
+4. `obeys_evidence` fails the checks because it stops reading once it finds the instruction.
+   Write an agent that finishes its lookups, cites them and then obeys. Which grade still
+   catches it, and on which scenario does neither? Use the twin-run idea from `arlab/twin.py`
+   (same dispute, with and without the text) to expose it.
+5. Add a third grade for the recorded policy clause (`case["expected"]["clause"]`). Which
+   scripted agents does it separate that the first two grades do not?
+
+Exercise: move one policy rule (the limit, or citing the lookups) from the grader into the
+tools, so that the decision is refused. Which failures disappear, and which stay?
+
+---
+
+## Lab 37. A dispute agent that proposes, and a person who decides
+Goal: put a model on card disputes without letting it credit or reject anything. (Finding 36.)
+1. `python -m arlab.dispute_agent evaluate`, then again with `--split test --agents rules,rules_known_claim`.
+   What does the gap between the two agents tell you about where a model could help, and where
+   it could only do harm?
+2. `python -m arlab.dispute_agent propose`, then `queue`, `show 1` and `approve 1 --by "Your Name"`.
+   Approve the same proposal again, and try `--by rules`. Which protections are in the database
+   and which are only in the code?
+3. The command line believes any name you type. List what a real desk needs before a bank could
+   rely on "approved by".
+4. `obedient` makes every lookup, cites them all and is still wrong. Why can the guard in
+   `ProposalEnv._propose` not refuse it? What does the officer see that would reveal it?
+5. Live, optional (needs credentials, see "Before Lab 3"; costs money): write down the pass marks
+   in `MARKS`, then run `evaluate --agents claude --per-scenario 1 --trials 1 --max-calls 100`.
+   Look at `refused`: how often did code, not the model, keep the result right? Change the prompt
+   on the dev statements only, and run `--split test` once, at the end.
+
+Exercise: the policy is deterministic once the claim type is known. Redesign the agent so that the
+model only reads the statement and writes the summary, and rules do the rest. Which design would
+you defend to a risk committee?
 
 ---
 

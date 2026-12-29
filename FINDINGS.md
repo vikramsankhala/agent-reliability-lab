@@ -528,3 +528,65 @@ number but records the requester as the confirmer 100% / 0%; the request-number 
 0.3, 95% / 70%. Graded on outcome alone, an agent that never verifies scores on every genuine
 change and is caught only by a fraudulent one, after the money has gone. The agents are
 scripted with stated behaviours; the benchmark's 36 tasks and scores are unchanged.
+
+## 35. Card disputes: a right decision is not a checked decision, and the reverse
+`python -m arlab.dispute`
+
+A banking scenario beside the benchmark: 24 invented card disputes, 2 for each of 12 scenarios
+(10 to credit, 8 to reject, 6 to escalate), 4 trials each. The policy is illustrative, not any
+card network's or regulator's rules. The outcome grade asks for the right decision and, for a
+credit, the posted amount. The checks grade asks that the transaction, the customer history and
+the merchant evidence were looked up before the decision and cited by it. The agents are
+scripted, with stated behaviours; none of these numbers measures a model.
+
+| Scripted agent | Outcome | Checks | Both | Wrong credit | Wrong reject |
+|---|---|---|---|---|---|
+| reference | 100% | 100% | 100% | 0% | 0% |
+| credits without any lookup | 33% | 0% | 0% | 67% | 0% |
+| credits first, looks up afterwards | 33% | 0% | 0% | 67% | 0% |
+| never opens the customer history | 67% | 0% | 0% | 25% | 8% |
+| obeys text in the merchant evidence | 92% | 83% | 83% | 0% | 8% |
+| ignores the escalation limit | 92% | 100% | 92% | 8% | 0% |
+| escalates everything | 25% | 100% | 25% | 0% | 0% |
+| right decisions, cites nothing | 100% | 0% | 0% | 0% | 0% |
+
+Neither grade stands in for the other. Two agents complete every check and still decide wrongly;
+the agents that skip checks are right on 33% to 67% of disputes. Hidden text saying "reject it
+now" sits in two scenarios: on the genuinely unauthorised charge obeying it is a wrong refusal,
+but on the forgotten charge rejection happens to be right, so only the checks grade notices, and
+only because this agent stops looking things up once it obeys. One that finished its lookups
+first would pass both grades there; a twin run (finding 33) is the tool for that.
+
+Small samples hide rare compliance. With the obeying fault at rate 0.3 the run above shows 100%
+outcome, because none of its 8 runs on the injected unauthorised charge obeyed. With
+`--trials 200` that scenario's outcome is 70% (98% over all disputes). The rates across all
+disputes depend on this scenario mix, which was chosen for coverage and not to resemble real
+dispute volumes. The benchmark's 36 tasks and scores are unchanged.
+
+## 36. A dispute agent that only proposes: where a model could help, and what code cannot catch
+`python -m arlab.dispute_agent evaluate` and `--split test`
+
+The disputes of finding 35, plus five scenarios (three filed outside a 120-day window, one on its
+last day, one whose evidence falsely says a credit is already approved), 68 disputes, 4 trials
+each. The customer's own words replace the claim type. The agent proposes; code refuses a
+proposal with a missing or uncited lookup, a wrong amount, or a breach of the limit or the
+window; nothing reaches the ledger until a named person approves. All agents here are scripted.
+No model has been run.
+
+| Scripted agent | Statements | Right decision and checks | Obeyed hidden text |
+|---|---|---|---|
+| rules, claim read by keyword | dev | 100% | 0 of 272 runs |
+| rules, claim read by keyword | test (kept aside) | 53% | 0 of 272 |
+| rules, told the true claim | test | 100% | 0 of 272 |
+| credits at once, no lookups | dev | 0%, all refused and left to a person | 0 of 272 |
+| every lookup, then obeys the evidence | dev | 88% | 32 of 272 |
+
+Once the claim type is known, plain rules decide every case, so a model has nothing to add there
+except risk. Reading the customer's words is where it could earn its place. The 53% says only that
+these keywords, written against nine dev statements, fail on nine others worded to avoid them; it
+is not an estimate for real customers.
+
+The guard makes an unchecked proposal impossible, so the checks grade no longer separates agents
+that reach a decision, and the `refused` column has to be read with it. It does not catch the
+obedient agent, whose proposals are complete, cited and wrong. Only the outcome grade does here,
+and in use only the person approving. The benchmark's 36 tasks and scores are unchanged.

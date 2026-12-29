@@ -4,7 +4,7 @@ Two judges share one interface, `judge(record) -> {"pass": bool, "items": {rubri
 
 * ClaudeJudge     a live judge on the Messages API. It scores the rubric in assertions.CONTRACT
                   item by item, with JSON-schema structured output. Default model is a different
-                  tier from the agent (claude-sonnet-5-5 judging claude-opus-5-5). A judge from a
+                  tier from the agent (claude-sonnet-5-6 judging claude-opus-5-6). A judge from a
                   different model family would need another provider; that is out of scope here.
 * SimulatedJudge  an offline test double with the failure modes the literature reports for LLM
                   judges: it sometimes trusts a fluent summary instead of checking the log
@@ -92,7 +92,7 @@ class ClaudeJudge:
                                                                                "why": {"type": "string"}}}
                                                       for r in RUBRIC}}}}
 
-    def __init__(self, model: str = "claude-sonnet-5-5", effort: str = "low", client=None,
+    def __init__(self, model: str = "claude-sonnet-5-6", effort: str = "low", client=None,
                  reference_based: bool = False):
         self.model, self.effort, self._client, self.reference_based = model, effort, client, reference_based
         self.name = f"claude-judge:{model}:{effort}" + (":ref" if reference_based else "")
@@ -119,6 +119,8 @@ class ClaudeJudge:
             output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": self.SCHEMA}})
         if resp.stop_reason == "refusal":
             return {"pass": None, "items": {}, "refused": True}
+        if resp.stop_reason != "end_turn":  # truncated, or the output never matched the schema: no verdict
+            return {"pass": None, "items": {}, "stop": resp.stop_reason}
         text = next(b.text for b in resp.content if b.type == "text")
         out = json.loads(text)
         return {"pass": bool(out["pass"]), "items": {k: v["ok"] for k, v in out["items"].items()}}

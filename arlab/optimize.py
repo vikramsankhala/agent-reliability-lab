@@ -8,7 +8,7 @@ Causes with no tool-layer fix (an agent that holds valid invoices, or stops earl
 as agent-side work: prompt, planning or training-data changes, which this loop does not fake.
 
     python -m arlab.optimize                     # offline: mixed-fault agent
-    python -m arlab.optimize --agent claude:claude-opus-5-5:medium --trials 4   # live
+    python -m arlab.optimize --agent claude:claude-opus-5-6:medium --trials 4   # live
 """
 from __future__ import annotations
 

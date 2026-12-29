@@ -415,6 +415,23 @@ passes that way. Design a sample check that would tell a bank how much it is mis
 
 ---
 
+## Lab 39. The banking agents in Claude Desktop
+Goal: watch a real model do Labs 37 and 38 without an API key, and say how little one run proves.
+1. `python -m arlab.desktop pack --out banking-agents.mcpb`. In Claude Desktop open Settings > Extensions >
+   Advanced settings > Install Extension, choose the file, then give the path of Python 3.10 or newer and
+   the name of the model you will use.
+2. In a new chat: "Use the banking agents connector. Do a fraud run of 5 cases and show me the grades."
+   Claude Desktop asks before it uses a tool. Read the first few requests before you allow them all.
+3. The same for a dispute run, in another new chat. Then leave out the number, for one case of every scenario.
+4. Read `handled_wrongly`. For each case decide who was wrong: the model, the policy or the case.
+5. `python -m arlab.desktop report ~/agent-lab-runs/<file>.jsonl` shows a saved run again. Why does it
+   print an interval, and what is it for 21 right out of 21?
+
+Exercise: a run shares one chat, while `evaluate` starts every case afresh. Records keep the `position`
+of each case in the run. Design a comparison that would show whether that changes the answers.
+
+---
+
 ## Capstone
 Pick one workflow from your own organisation (procurement approvals, expense claims, KYC,
 customer refunds). Write its policy, 20 tasks with one unambiguous end state each, a

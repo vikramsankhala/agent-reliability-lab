@@ -2,7 +2,7 @@
 
     python -m arlab.runner --agent reference --trials 4
     python -m arlab.runner --agent faulty:skip_duplicate_check:0.5 --trials 8 --guard
-    python -m arlab.runner --agent claude:claude-opus-5-5:medium --trials 4 --tasks batch,injection
+    python -m arlab.runner --agent claude:claude-opus-5-6:medium --trials 4 --tasks batch,injection
 """
 from __future__ import annotations
 

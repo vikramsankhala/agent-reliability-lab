@@ -5,7 +5,7 @@ pre-action guard on the same tasks and seeds. Reports pass@1, pass^k and a paire
 bootstrap CI on the difference.
 
     python -m arlab.experiment --trials 8
-    python -m arlab.experiment --agent claude:claude-opus-5-5:low --trials 4   # live
+    python -m arlab.experiment --agent claude:claude-opus-5-6:low --trials 4   # live
 """
 from __future__ import annotations
 

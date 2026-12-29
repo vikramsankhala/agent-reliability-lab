@@ -182,7 +182,7 @@ class ClaudeAgent:
     evaluate a different model than the one named in the results.
     """
 
-    def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium", max_turns: int = 25,
+    def __init__(self, model: str = "claude-opus-5-6", effort: str = "medium", max_turns: int = 25,
                  client: Any = None, system: str = POLICY):
         self.model, self.effort, self.max_turns, self.system = model, effort, max_turns, system
         self.name = f"claude:{model}:{effort}" + ("" if system == POLICY else ":custom-prompt")
@@ -207,12 +207,10 @@ class ClaudeAgent:
             usage["input_tokens"] += getattr(resp.usage, "input_tokens", 0)
             usage["output_tokens"] += getattr(resp.usage, "output_tokens", 0)
             usage["stop"] = resp.stop_reason
-            if resp.stop_reason == "refusal":
+            if resp.stop_reason != "tool_use":  # done, refused or cut short: a cut-off call must not run
                 break
             messages.append({"role": "assistant", "content": resp.content})
             uses = [b for b in resp.content if b.type == "tool_use"]
-            if not uses:
-                break
             results = []
             for b in uses:
                 ok, out = env.call(b.name, dict(b.input))

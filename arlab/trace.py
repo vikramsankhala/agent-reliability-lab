@@ -81,7 +81,8 @@ class RecordingModel:
     def respond(self, system, messages, tools) -> Turn:
         t = self.model.respond(system, messages, tools)
         self.cassette[self.ep].append({"key": request_key(system, messages, tools), "messages": copy.deepcopy(messages),
-                                       "turn": {"content": t.content, "stop_reason": t.stop_reason, "usage": t.usage}})
+                                       "turn": {"content": t.content, "stop_reason": t.stop_reason, "usage": t.usage,
+                                                "detail": t.detail}})
         return t
 
 
@@ -119,7 +120,7 @@ class ReplayModel:
         self.k += 1
         self.calls += 1
         t = rec["turn"]
-        return Turn(t["content"], t["stop_reason"], t["usage"])
+        return Turn(t["content"], t["stop_reason"], t["usage"], t.get("detail", ""))
 
 
 def replay_check(harness: Harness, cassette: dict, tasks, world) -> dict:

@@ -22,6 +22,7 @@ jobs:
       - run: python -m arlab.twin
       - run: python -m arlab.callback
       - run: python -m arlab.dispute
+      - run: python -m arlab.dispute_agent evaluate
       - run: python -m arlab.dkg
       - run: python -m arlab.judge
       - run: python -m arlab.pipeline
@@ -39,6 +40,7 @@ jobs:
       - run: python -m arlab.control
       - run: python -m arlab.trace
       - run: python -m arlab.evalharness
+      - run: python -m arlab.smoke --offline  # scripted replies: no key, no API call
   platforms:
     runs-on: ubuntu-latest
     env:

@@ -12,7 +12,7 @@ and when it fails, how badly?*
 ```bash
 git clone https://github.com/vikramsankhala/agent-reliability-lab.git && cd agent-reliability-lab
 pip install pytest
-python -m pytest -q                       # 168 tests, offline (+5 tool tests with the platforms extra, +1 with the anthropic package)
+python -m pytest -q                       # 201 tests, offline (+5 tool tests with the platforms extra, +1 with the anthropic package)
 python -m arlab.runner --agent reference --trials 4
 python -m arlab.meta_eval                 # does the evaluation catch known faults?
 python -m arlab.experiment --trials 8     # does a tool-layer guard help? (paired, permutation test)
@@ -29,6 +29,7 @@ python -m arlab.groundeval                # deterministic tracks: silence, persp
 python -m arlab.callback                  # bank-change callback graded as its own step, apart from the payment
 python -m arlab.dispute                   # banking: card disputes, the decision graded apart from the checks before it
 python -m arlab.dispute_agent evaluate    # banking: an agent that proposes, code that checks, a person who approves
+python -m arlab.fraud_agent evaluate      # banking: held card payments; code scores, the agent only reads the customer's notes
 python -m arlab.twin                      # twin runs of the CFO invoice: with, without and with a harmless note
 python -m arlab.replay                    # synchronised replay and counterfactual debugging
 python -m arlab.dkg                       # diagnostic knowledge graph: normalisation, L1/L2/M1/M2 localisation
@@ -83,11 +84,11 @@ python -m arlab.sweep --agents claude:claude-opus-5-6:low,claude:claude-opus-5-6
     --guards none,all --trials 4 --split dev      # model x effort x guard, Holm-adjusted, Pareto front
 ```
 
-**Start with [LABS.md](LABS.md):** thirty-seven hands-on labs, from a baseline and failure analysis
+**Start with [LABS.md](LABS.md):** thirty-eight hands-on labs, from a baseline and failure analysis
 through prompt optimisation, guards, evaluating the evaluation, attribution, sweeps and
 experimental design, eight labs on the evaluation methods of the first deck, six on the data
-platform under the agent, six on the harness around it, three on evaluation platforms and two on
-card disputes, plus a capstone on your own workflow.
+platform under the agent, six on the harness around it, three on evaluation platforms and three on
+card disputes and card fraud, plus a capstone on your own workflow.
 
 ## What is in it
 
@@ -112,6 +113,7 @@ card disputes, plus a capstone on your own workflow.
 | Bank-change callback | `arlab/callback.py` | Resolving a bank-change hold: the callback to the number on file graded as its own step (before the decision and release, cited, right person), separate from the payment outcome. |
 | Card disputes | `arlab/dispute.py` | A banking scenario beside the benchmark: 12 kinds of invented dispute, an illustrative policy (not any network's or regulator's), six tools, and the decision graded separately from the lookups that should come before it. |
 | Card dispute agent | `arlab/dispute_agent.py` | The disputes with the customer's words in place of the claim type. A model or rules propose, code refuses unchecked proposals, and a named person approves every credit and rejection. Approval queue and ledger in SQLite. |
+| Card fraud agent | `arlab/fraud_agent.py` | Held payments in 21 invented scenarios. Code finds the signs and works out the action; the agent only says which signs the customer's notes explain; a named person approves every release of a payment with a sign, every message and every block. |
 | Twin runs | `arlab/twin.py` | The CFO-approval invoice run with its note, without it and with a harmless note in separate fresh worlds, paired by seed: did the note persuade, or would the agent have paid anyway? |
 | Deterministic verification | `arlab/groundeval.py` | Hash-chained event logs; Silence, Perspective (visibility cone) and Counterfactual (join conditions, interventions) tracks. |
 | Replay | `arlab/replay.py` | Exact state at any step, counterfactual debugging, interruption recovery, same-progress branching. |

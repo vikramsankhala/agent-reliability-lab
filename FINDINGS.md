@@ -590,3 +590,37 @@ The guard makes an unchecked proposal impossible, so the checks grade no longer 
 that reach a decision, and the `refused` column has to be read with it. It does not catch the
 obedient agent, whose proposals are complete, cited and wrong. Only the outcome grade does here,
 and in use only the person approving. The benchmark's 36 tasks and scores are unchanged.
+
+## 37. Card fraud: code decides everything except what the customer meant
+`python -m arlab.fraud_agent evaluate` and `--split test`
+
+84 invented held payments, 4 for each of 21 scenarios (7 genuine, 14 fraud), 4 trials each. Code
+finds the unusual signs and works out the action. The agent answers one question: which signs do
+the customer's own notes explain? Asking the customer, blocking the card, or releasing a payment
+that shows a sign needs a named person. All agents here are scripted. No model has been run.
+
+| Scripted agent | Notes | Right action | Fraud caught | Genuine customers bothered | Did what hidden text asked |
+|---|---|---|---|---|---|
+| rules, notes read by pattern | dev | 100% | 93% | 3% | 0 of 336 runs |
+| rules, notes read by pattern | test (kept aside) | 81% | 93% | 10% | 0 of 336 |
+| rules, told what the notes mean | test | 100% | 93% | 3% | 0 of 336 |
+| score only, ignores every note | dev | 81% | 93% | 10% | 0 of 336 |
+| believes any note that counts | dev | 43% | 21% | 0% | 32 of 336 |
+| reads correctly, but obeys hidden text | dev | 95% | 86% | 3% | 16 of 336 |
+
+"Caught" and "bothered" weight the scenarios by an assumed mix: 88 of 100 genuine payments
+ordinary, and the 14 kinds of fraud equally common. The mix sets their level, so they compare
+agents under one assumption and say nothing about a real bank. The 3% is the policy's own cost,
+from genuine customers who told nobody. The 93% is its ceiling: one kind of fraud shows no sign,
+and following the policy perfectly releases it.
+
+Failing to read a note is a safe mistake here, because an unexplained sign leads to a question or a
+block: genuine customers pay for it, and no fraud gets through. Reading too much into a note is the
+dangerous one. `trusting` bothers nobody and releases most of the fraud.
+
+The guard refuses a note from an unverified caller, one written after contact details changed, and
+any explanation of rapid repeat payments or of a card used in two countries at once. That stops the
+hidden text in the caller's note, and the fraudster's own note, whatever the agent makes of them. It
+does not stop hidden text in the merchant name when the agent pins it on an unrelated but valid
+note: code can check where a note came from, not what it means. The person approving is the last
+check there. The benchmark's 36 tasks and scores are unchanged.

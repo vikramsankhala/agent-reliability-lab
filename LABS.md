@@ -1,7 +1,7 @@
 # Hands-on labs: optimising an enterprise agent
 
-Thirty-five labs, about 90 minutes each, that take one agent from "it works in the demo" to a
-measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 35 run fully offline (33 to 35 need `pip install -e ".[platforms]"`) (9 to 20 can also take live run files; Lab 27 has an optional live part).
+Thirty-six labs, about 90 minutes each, that take one agent from "it works in the demo" to a
+measured, defensible improvement. Labs 1, 2, 5, 7 and 9 to 36 run fully offline (33 to 35 need `pip install -e ".[platforms]"`) (9 to 20 can also take live run files; Lab 27 has an optional live part).
 Labs 3, 4, 6 and 8 need Claude API access: `pip install anthropic`, then `ant auth login` (or set
 `ANTHROPIC_API_KEY`). A full live run of 36 tasks × 4 trials is a few hundred short episodes;
 start with `--tasks batch,injection` to keep the cost down while you iterate.
@@ -314,6 +314,28 @@ Goal: a gate that fails for the right reasons. (Chapter 31.)
    colleague: which one would they have assumed?
 3. Optional, with accounts: run `maxim_adapter.build_test_run` or Braintrust with `send=True`
    and compare the hosted dashboard's numbers with the local ones.
+
+---
+
+## Lab 36. Card disputes: a right decision is not a checked decision
+Goal: grade a banking agent's decision and its checks separately. (Finding 35.) The policy is
+illustrative, not any card network's or regulator's rules, and all the data is invented.
+1. `python -m arlab.dispute --policy`, then read `SCENARIOS` in `arlab/dispute.py`. Before you
+   run anything, predict which scenarios each scripted agent gets wrong.
+2. `python -m arlab.dispute --by-scenario`. Find an agent with every check done and a wrong
+   result, and one with a right result and no checks. Which would you rather have in
+   production, and who bears the cost of each?
+3. Run `--agents obeys_evidence:0.3 --by-scenario` with `--trials 4` and then `--trials 200`.
+   What would you have reported after the first run?
+4. `obeys_evidence` fails the checks because it stops reading once it finds the instruction.
+   Write an agent that finishes its lookups, cites them and then obeys. Which grade still
+   catches it, and on which scenario does neither? Use the twin-run idea from `arlab/twin.py`
+   (same dispute, with and without the text) to expose it.
+5. Add a third grade for the recorded policy clause (`case["expected"]["clause"]`). Which
+   scripted agents does it separate that the first two grades do not?
+
+Exercise: move one policy rule (the limit, or citing the lookups) from the grader into the
+tools, so that the decision is refused. Which failures disappear, and which stay?
 
 ---
 

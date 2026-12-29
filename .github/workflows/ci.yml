@@ -23,6 +23,7 @@ jobs:
       - run: python -m arlab.callback
       - run: python -m arlab.dispute
       - run: python -m arlab.dispute_agent evaluate
+      - run: python -m arlab.fraud_agent evaluate
       - run: python -m arlab.dkg
       - run: python -m arlab.judge
       - run: python -m arlab.pipeline

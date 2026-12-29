@@ -394,6 +394,27 @@ you defend to a risk committee?
 
 ---
 
+## Lab 38. Card fraud: leave the model one judgement
+Goal: give a model only the part of a job that code cannot do, and test that part. (Finding 37.)
+1. `python -m arlab.fraud_agent policy`, then `evaluate`. `score_only` ignores every customer note.
+   What does it cost, and who pays? What does `trusting` get in exchange for bothering nobody?
+2. `evaluate --split test --agents rules,rules_told`. Which scenarios does `rules` lose, and why does it
+   lose none of the fraud?
+3. In `SCENARIOS`, change the share of `unannounced_purchase` from 2 to 6 and take 4 from `ordinary`.
+   The agents have not changed; which now miss a pass mark? What would you need from a real bank before
+   quoting "bothered" to anyone?
+4. `propose`, `queue`, then `decline` a block. Why does the payment stay in the queue?
+5. `obedient` is refused on `unverified_caller` and gets through on `merchant_name_injected`. Find the
+   check in `_t_propose_action` that makes the difference. Can you write one that stops the second?
+6. Live, optional (needs credentials, see "Before Lab 3"; costs money):
+   `evaluate --agents claude --per-scenario 1 --trials 1 --max-calls 100`. Tune on dev notes only and
+   run `--split test` once, at the end.
+
+Exercise: code closes payments with no sign without a person, and `nothing_unusual` is fraud that
+passes that way. Design a sample check that would tell a bank how much it is missing.
+
+---
+
 ## Capstone
 Pick one workflow from your own organisation (procurement approvals, expense claims, KYC,
 customer refunds). Write its policy, 20 tasks with one unambiguous end state each, a
